@@ -8,6 +8,7 @@ const tunes = [
 ]
 const chimes = {tap:[78],go:[72,76,79],miss:[64,60],pop:[79,83],win:[72,76,79,84,88],ding:[81,86],throw:[72,79],heart:[76,79,83,84],sleep:[76,72,67]}
 Object.assign(chimes,{jump:[72,77],jump2:[67,72],boost:[72,79,86],flip:[80,87],dash:[72,64],pad:[64,71],break:[52,60,67]})
+Object.assign(chimes,{shell1:[72,76],shell2:[74,77],shell3:[76,79],shell4:[79,83],shell5:[81,84]})
 function tone(k,when,len,vol,type='sine') {
   const o=ctx.createOscillator(),g=ctx.createGain()
   o.type=type

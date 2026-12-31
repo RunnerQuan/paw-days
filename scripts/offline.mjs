@@ -9,7 +9,7 @@ for(const name of await readdir('public/assets')){
     art[name.slice(0,-5)]=await inline(name,'image/webp')
   }
 }
-const css=((await read('style.css'))+'\n'+(await read('trail.css')))
+const css=(await Promise.all(['style.css','trail.css','motion.css'].map(read))).join('\n')
   .replaceAll('./assets/town.webp',await inline('town.webp','image/webp'))
   .replaceAll('./assets/paw.woff2',await inline('paw.woff2','font/woff2'))
 const bundle=await build({
@@ -19,7 +19,7 @@ const script='globalThis.pawArt='+JSON.stringify(art)+';\n'+bundle.outputFiles[0
 const credits=await read('assets/OFL.txt')+'\n'+await read('vendor/LICENSE.txt')
 const html=(await read('index.html'))
   .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+css+'</style>')
-  .replace('<link rel="stylesheet" href="./trail.css">','')
+  .replace(/<link rel="stylesheet" href="\.\/(?:trail|motion)\.css">/g,'')
   .replace(/<link rel="preload"[^>]+>/g,'')
   .replace('./assets/paw.svg',await inline('paw.svg','image/svg+xml'))
   .replace('srcset="./assets/homePhone.webp"','')

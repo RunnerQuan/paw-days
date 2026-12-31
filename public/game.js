@@ -71,8 +71,8 @@ export function stopPlayer(p) {
   p.dest=null
 }
 export function stop(s){s.players.forEach(stopPlayer)}
-function event(s,text,sound='tap') {
-  s.event={id:++s.seq,text,sound}
+function event(s,sound='tap') {
+  s.event={id:++s.seq,text:'',sound}
 }
 export const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 export function floor(x,y) {
@@ -127,7 +127,7 @@ function finish(s) {
   s.hearts+=a.hearts
   a.phase='reward'
   a.t=0
-  event(s,'','win')
+  event(s,'win')
 }
 function completeTrail(s){
   const t=s.trip,record=s.records[t.level],l=levels[t.level]
@@ -142,7 +142,7 @@ function completeTrail(s){
     finish(s)
     t.reward+=s.act.coins;t.hearts+=s.act.hearts
     s.act=null
-  }else event(s,'','win')
+  }else event(s,'win')
 }
 function gameAction(s,i,m) {
   const a=s.act
@@ -156,37 +156,37 @@ function gameAction(s,i,m) {
   if(m.kind!=='pick')return
   if(a.type==='cook') {
     if(!i&&a.phase==='choose') {
-      if(m.value!==recipe(s)[a.step+1])return event(s,'再看看食谱，需要'+foods[recipe(s)[a.step+1]]+'哦','miss')
+      if(m.value!==recipe(s)[a.step+1])return event(s,'miss')
       a.phase='heat'
       a.t=0
-      event(s,'','ding')
+      event(s,'ding')
     } else if(i&&a.phase==='heat'){
-      if(Math.abs(gauge(a.t)-targetBand(a.step))>.174)return event(s,'等指针到绿色区域，再翻炒一次','miss')
+      if(Math.abs(gauge(a.t)-targetBand(a.step))>.174)return event(s,'miss')
       a.step++
       if(a.step===3)return finish(s)
       a.phase='choose'
-      event(s,'','ding')
+      event(s,'ding')
     }
   } else if(a.type==='work'&&a.phase==='sort'&&!a.ready[i]) {
-    if(m.value!==order(s.day,a.step)[i])return event(s,i?'看看信上的地址，再选一次':'找一找相同的邮票','miss')
+    if(m.value!==order(s.day,a.step)[i])return event(s,'miss')
     a.ready[i]=true
     if(a.ready.every(Boolean)){
       a.phase='sent'
       a.t=0
     }
-    event(s,'','ding')
+    event(s,'ding')
   } else if(a.type==='play') {
     if(a.phase==='serve'&&i===a.step%2){
       a.phase='fly'
       a.t=0
-      event(s,'','throw')
+      event(s,'throw')
     }else if(a.phase==='fly'&&i!==a.step%2){
-      if(a.t/flightTime(a.step)<.72)return event(s,'飞盘靠近时，点亮起的接住按钮','miss')
+      if(a.t/flightTime(a.step)<.72)return event(s,'miss')
       a.step++
       if(a.step===4)return finish(s)
       a.phase='serve'
       a.t=0
-      event(s,'','ding')
+      event(s,'ding')
     }
   }
 }
@@ -211,7 +211,7 @@ export function command(s,i,m) {
       break
     case 'scene':
       if(typeof m.value==='string'&&Object.hasOwn(locations,m.value)&&s.scene!==m.value){
-        go(s,m.value);event(s,locations[m.value],'go')
+        go(s,m.value);event(s,'go')
       }
       break
     case 'start':
@@ -220,11 +220,11 @@ export function command(s,i,m) {
     case 'dress':
       if(m.value===''||typeof m.value==='string'&&Object.hasOwn(items,m.value)){
         if(m.value&&!s.owned.includes(m.value)){
-          const [name,cost]=items[m.value]
-          if(s.coins<cost)return event(s,'爪爪币不够啦，去邮局上班吧','miss')
+          const [,cost]=items[m.value]
+          if(s.coins<cost)return event(s,'miss')
           s.coins-=cost
           s.owned.push(m.value)
-          event(s,'获得'+name+'，两只小狗都能戴啦','ding')
+          event(s,'ding')
         }
         s.wear[i]=m.value
       }
@@ -233,7 +233,7 @@ export function command(s,i,m) {
       if(Number.isInteger(m.value)&&s.bag[m.value]>0){
         s.bag[m.value]--
         s.hearts++
-        event(s,'一起分享了'+menus[m.value][0]+'，默契 +1','heart')
+        event(s,'heart')
       }
       break
     case 'farm':{
@@ -242,21 +242,21 @@ export function command(s,i,m) {
       const bed=s.plots[n]
       if(!bed&&crops.includes(m.value)){
         s.plots[n]={crop:m.value,sower:i,stage:'seed'}
-        event(s,names[i]+'种下了'+foods[m.value]+'，轮到'+names[1-i]+'浇水啦','pop')
+        event(s,'pop')
       }else if(bed?.stage==='seed'&&m.value==='water'&&i!==bed.sower){
         bed.stage='watered'
-        event(s,'浇好水了，睡一觉再来看看吧','ding')
+        event(s,'ding')
       }else if(bed?.stage==='ripe'&&m.value==='pick'){
         s.harvest++
         s.coins+=15
-        event(s,'收获了'+foods[bed.crop]+'，爪爪币 +15','win')
+        event(s,'win')
         s.plots[n]=null
       }
       break
     }
     case 'emote':
       if(['heart','sun','music','flower','moon','paw'].includes(m.value)) {
-        event(s,'','pop')
+        event(s,'pop')
         s.event.emote=[i,m.value]
       }
   }
@@ -295,10 +295,10 @@ export function tick(s,dt) {
     a.phase={cook:'choose',work:'sort',play:'serve',hug:'hugging',sleep:'sleeping'}[a.type]
     if(a.type==='work')a.ready=[false,false]
     if(a.type==='hug'){
-      if(!s.hugged){s.hugged=true;s.hearts++;event(s,'今天的第一个拥抱，默契 +1','heart')}
-      else event(s,'','heart')
+      if(!s.hugged){s.hugged=true;s.hearts++;event(s,'heart')}
+      else event(s,'heart')
     }
-    if(a.type==='sleep')event(s,'晚安，明天见','sleep')
+    if(a.type==='sleep')event(s,'sleep')
   }else if(a.phase==='hugging'&&a.t>2.1){
     s.act=null
     s.players.forEach((p,i)=>p.dest=[p.x+(i?3:-3),p.y])
@@ -308,7 +308,7 @@ export function tick(s,dt) {
     s.day++;s.done=[];s.hugged=false
     for(const plot of s.plots)if(plot?.stage==='watered')plot.stage='ripe'
     s.act=null;resetPair(s)
-    event(s,'早安，今天是星期'+week[(s.day-1)%7],'go')
+    event(s,'go')
   }else if(a.phase==='sent'&&a.t>.48){
     a.step++
     if(a.step===4)return finish(s)
@@ -316,6 +316,6 @@ export function tick(s,dt) {
   }else if(a.phase==='fly'&&a.t>flightTime(a.step)*1.18){
     a.phase='serve'
     a.t=0
-    event(s,'差一点就接到啦，再扔一次吧','miss')
+    event(s,'miss')
   }
 }

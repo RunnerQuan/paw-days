@@ -159,11 +159,12 @@ try{
   await a.keyboard.press('w')
   await a.waitForTimeout(305)
   await a.keyboard.press('w')
-  await b.waitForSelector('[data-hold="1:use"].passing')
+  await b.waitForSelector('[data-hold="1:use"][data-skill="pass"]')
   await b.keyboard.press('Enter')
   await a.waitForSelector('[data-runner="1"]:not(.rush)')
   await a.waitForTimeout(570)
-  assert.match(await a.locator('.trail-tip span').textContent(),/踏板/)
+  await a.waitForFunction(()=>document.querySelector('.parcel')?.transform.baseVal.getItem(0).matrix.f<300)
+  assert.equal(await a.locator('.trail-tip,.trail-guide,.pad-marker,.spring-spot,.status-copy').count(),0)
   await a.keyboard.press('Escape')
   await click(a,'tr:level:5')
   await b.waitForSelector('#trail[data-level="6"]')
@@ -185,6 +186,47 @@ try{
   await b.waitForSelector('.plate0.on')
   await shot(b,'cooperative')
   console.log('OK two browsers accept a linked rescue, simultaneous keypresses and fast double jump')
+  await a.keyboard.press('Escape')
+  await click(a,'tr:level:6')
+  await b.waitForSelector('.rally-ball')
+  for(const page of [a,b])await page.evaluate(()=>{
+    const fixed=document.querySelector('.runner.p0 .runner-art')
+    const pos=()=>{const r=fixed.getBoundingClientRect();return [r.left+r.width/2,r.bottom]}
+    const origin=pos()
+    const stats=window.crossing={drift:0,crossed:false}
+    function sample(){
+      if(!window.crossing)return
+      const xy=pos()
+      stats.drift=Math.max(stats.drift,Math.hypot(xy[0]-origin[0],xy[1]-origin[1]))
+      stats.crossed ||= fixed.parentElement.classList.contains('passing-pup')
+      requestAnimationFrame(sample)
+    }
+    sample()
+  })
+  await go(b,1,150,-1)
+  for(const page of [a,b]){
+    const sample=await page.evaluate(()=>{
+      const stats=window.crossing
+      delete window.crossing
+      return stats
+    })
+    assert.ok(sample.crossed&&sample.drift<.05,JSON.stringify(sample))
+    assert.equal((await read(page,0))[0],270)
+    console.log('OK network crossing',page===a?'host':'guest',sample)
+  }
+  await b.keyboard.press('Escape')
+  await screen(a,'paused')
+  await click(a,'tr:level:7')
+  await b.waitForSelector('.skip-shell')
+  await Promise.all([a.keyboard.press('w'),b.keyboard.press('ArrowUp')])
+  for(const page of [a,b]){
+    await page.waitForSelector('.skip-shell.full')
+    assert.equal(await page.locator('.run-score b').textContent(),'1')
+  }
+  console.log('OK synchronized jumps and shell scores in two browsers')
+  await a.keyboard.press('Escape')
+  await click(a,'tr:level:5')
+  await b.waitForSelector('#trail[data-level="6"]')
   await click(b,'room')
   await click(b,'leave')
   await click(b,'close')

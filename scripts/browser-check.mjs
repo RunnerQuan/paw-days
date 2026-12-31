@@ -139,6 +139,7 @@ try{
   assert.match(await a.locator('dialog .note').textContent(),/小鸡毛/)
   await click(a,'close')
   console.log('OK letters and matching')
+  await click(a,'toggle')
   await click(a,'start:play')
   for(let j=0;j<4;j++){
     const [sender,receiver]=j%2?[b,a]:[a,b]
@@ -146,7 +147,10 @@ try{
     await screen(receiver,'serve')
     await click(sender,'pick:'+j%2+':disc')
     await screen(receiver,'fly')
-    await receiver.waitForSelector('button.ready:enabled')
+    await receiver.waitForFunction(round=>{
+      const x=parseFloat(document.querySelector('#flying')?.style.left)
+      return round%2?x<40:x>60
+    },j)
     await receiver.keyboard.press(j%2?'e':'Enter')
   }
   await screen(b,'reward')

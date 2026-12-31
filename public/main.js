@@ -1,13 +1,13 @@
 import {clock,command,flightTime,gauge,locations,makeGame,names,saveData,spots,stopPlayer,tick,week,clamp} from './game.js'
 import {checklist,activity,panel,btn} from './views.js'
 import {icon} from './icons.js'
-import {dogSVG} from './dogs.js'
+import {paintDog} from './dogs.js'
 import {Coop} from './coop.js'
 import {validState} from './validate.js'
 import {settings,sound,toggle,wake} from './audio.js'
 import {asset,offline} from './assets.js'
 import {releaseTrail,levelIndex} from './trail.js'
-import {createView,toggleHints} from './trail-view.js'
+import {createView} from './trail-view.js'
 
 const $=q=>document.querySelector(q)
 const game=$('#game'), world=$('#world'), hud=$('#hud'), popup=$('#popup'), overlay=$('#activity')
@@ -20,9 +20,9 @@ function load(){
 }
 let s=load(),myGame=s,selected=0,tab='',detail='',prevFocus=null,noticeTimer,saveFailed=false
 let status={role:'local',peer:false},lastEvent=0,latest=0,lastSend=0,lastFrame=performance.now()
-let bg='',hudKey='',actKey='',panelKey='',listOpen=!compact.matches,justJoined=false,lastPacket=''
-let pointerMode=false, lastInteraction=''
-const down=new Set(),directions=['',''],sprites=['','']
+let bg='',hudKey='',actKey='',panelKey='',listOpen=false,justJoined=false,lastPacket=''
+let pointerMode=false
+const down=new Set(),directions=['','']
 const trail=$('#trail'),view=createView(trail),held=new Map()
 let seenTrip='',savedWin='',stageId=0
 const self=()=>status.role==='guest'?1:0
@@ -59,8 +59,7 @@ const coop=new Coop({
     }
     if(next.peer&&!old.peer){
       if(tab==='room')dismiss()
-      if(next.role==='host')notify('小鸡毛来啦！')
-    }else if(old.peer&&!next.peer&&next.role!=='local')notify('伙伴暂时离开了')
+    }
     clearKeys()
     invalidate()
     if(tab)refreshPanel()
@@ -73,7 +72,7 @@ const coop=new Coop({
     if(!validState(state))return
     latest=performance.now()
     s=state
-    if(justJoined){lastEvent=s.event?.id||0;justJoined=false;notify('已加入，你是小鸡毛')}
+    if(justJoined){lastEvent=s.event?.id||0;justJoined=false}
   }
 })
 function invalidate(){actKey=hudKey=panelKey=''}
@@ -171,7 +170,6 @@ function doAction(code){
     case 'close':return dismiss()
     case 'audio':toggle(val);if(tab)refreshPanel();sound();break
     case 'sound':toggle('music');sound();break
-    case 'hints':toggleHints();break
     case 'toggle':listOpen=!listOpen;break
     case 'adventure':
       if(tab)dismiss()
@@ -191,8 +189,7 @@ function doAction(code){
         selected=+val
         pointerMode=true
         if(tab)refreshPanel()
-        else notify('正在控制'+names[selected])
-      }else notify('这是伙伴的小狗')
+      }
       break
     case 'scene':case 'start':
       if(tab)dismiss()
@@ -275,7 +272,6 @@ function use(i){
   const nearest=nearestSpot(i)
   if(nearest)return interact(nearest[0])
   if(Math.hypot(other.x-p.x,(other.y-p.y)*.6)<19)return interact('hug')
-  notify('走近带气泡的地方，或靠近伙伴贴贴')
 }
 const keys=[['KeyA','KeyS','KeyD','KeyW','KeyE'],['ArrowLeft','ArrowDown','ArrowRight','ArrowUp','Enter']]
 function press(source,i,key){
@@ -337,7 +333,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Enter'&&e.target.closest('button:focus-visible')&&!s.act)return
   const row=keys.findIndex(ks=>ks.includes(e.code))
   if(row===-1){
-    if(!s.act&&!e.repeat&&['KeyM','KeyB','KeyH'].includes(e.code))doAction({KeyM:'map',KeyB:'bag',KeyH:'help'}[e.code])
+    if(!s.act&&!e.repeat&&['KeyM','KeyB'].includes(e.code))doAction({KeyM:'map',KeyB:'bag'}[e.code])
     return
   }
   e.preventDefault()
@@ -364,7 +360,7 @@ window.addEventListener('keyup',e=>{
 })
 window.addEventListener('blur',clearKeys)
 window.addEventListener('pagehide',save)
-compact.addEventListener('change',()=>listOpen=!compact.matches)
+compact.addEventListener('change',()=>{if(compact.matches)listOpen=false})
 mobile.addEventListener('change',()=>{bg='';invalidate()})
 
 const mobileCoords={home:[[20,27],[65,31],[86,27]],post:[[14,33],[63,35],[85,30]],park:[[21,40],[61,40],[86,37]],garden:[[50,39],[85,35]]}
@@ -377,16 +373,15 @@ function backdrop(){
   if(bg===key)return
   const changed=!bg.startsWith(scene)
   bg=key
-  lastInteraction=''
   game.dataset.place=scene
   $('picture source').srcset=asset(scene+'Phone')
   $('#scene').src=asset(scene)
   $('#scene').alt=locations[s.scene]
   if(changed)$('#scene').animate?.([{opacity:.48},{opacity:1}],{duration:360})
   $('#spots').innerHTML=sceneSpots().map(([k,x,y,ic,t])=>
-    btn(['cook','play','work','hug'].includes(k)?'start:'+k:k,`${icon(ic)}<span>${t}</span>`,'bubble',`style="left:${x}%;top:${y}%" aria-label="${t}"`)).join('')
+    btn(['cook','play','work','hug'].includes(k)?'start:'+k:k,icon(ic),'bubble',`style="left:${x}%;top:${y}%" aria-label="${t}"`)).join('')
   if(scene==='garden'){
-    $('#spots .bubble span').textContent=s.plots.some(p=>p?.stage==='ripe')?'收菜':s.plots.some(p=>p?.stage==='seed')?'浇水':'种菜'
+    $('#spots .bubble').setAttribute('aria-label','小菜园')
     $('#spots').insertAdjacentHTML('beforeend',s.plots.map((v,n)=>v?
       `<div class="growing ${v.stage}" style="left:${50+(n-1)*14}%">${icon(v.stage==='ripe'?v.crop:'leaf')}</div>`:'').join(''))
   }
@@ -402,8 +397,6 @@ function receiveEvent(){
   const e=s.event
   if(!e||lastEvent===e.id)return
   lastEvent=e.id
-  if(e.text)notify(e.text)
-  else if(e.sound==='ding'||e.sound==='win')$('#notice').classList.remove('show')
   if(e.emote){
     const speech=dogs[e.emote[0]].querySelector('.speech')
     speech.innerHTML='<span>'+icon(e.emote[1])+'</span>'
@@ -426,7 +419,7 @@ function drawHud(){
   $('#coins').textContent=s.coins
   $('#hearts').textContent=s.hearts
   $('#sound').innerHTML=icon(settings.music?'music':'mute')
-  $('#sound').title=settings.music?'关闭音乐':'打开音乐'
+  $('#sound').setAttribute('aria-pressed',String(settings.music))
   $('.connect span').textContent=offline?'同屏双人':status.peer?'已联机':status.connected?status.code:'双人联机'
   if(offline)$('.connect').setAttribute('aria-label','同屏双人')
   $('.connect').classList.toggle('paired',status.peer)
@@ -437,47 +430,34 @@ function drawHud(){
 }
 function drawDogs(){
   const a=s.act,phase=a?.phase
-  const gap=Math.abs(s.players[0].x-s.players[1].x)
-  const phone=mobile.matches
-  s.players.forEach((p,i)=>{
-    let x=p.x,y=p.y
-    if(phone&&s.scene==='home')y=54+(y-54)*.84
-    if(phase==='hugging'){
-      const center=(s.players[0].x+s.players[1].x)/2
-      const halfWidth=Math.min(innerHeight*(phone?.18:.205)/innerWidth,phone?.30:.12)*28.5
-      x=center+(i?halfWidth:-halfWidth)
-    }else if(gap<(phone?29:8.6)&&Math.abs(p.y-s.players[1-i].y)<14){
-      const sign=gap<.1?(i?1:-1):(p.x>s.players[1-i].x?1:-1)
-      x+=sign*((phone?29:8.6)-gap)*.47*clamp((14-Math.abs(p.y-s.players[1-i].y))/6,0,1)
+  const scaleY=mobile.matches&&s.scene==='home'?.84:1
+  // The second actor may affect occlusion and tags, never the first one's feet.
+  // A guest can coast between snapshots, but a stationary player is never moved.
+  const lag=Math.min(.066,displayMoment())
+  const positions=s.players.map(p=>{
+    let {x,y}=p
+    if(p.walk&&lag){
+      const dx=p.dest?p.dest[0]-x:p.dx,dy=p.dest?(p.dest[1]-y)*.63:p.dy
+      const distance=Math.hypot(dx,dy)
+      const travel=distance?Math.min(lag*28/distance,p.dest?1:Infinity):0
+      y=clamp(y+dy*travel/.63,54,89)
+      const edge=7+clamp((y-68)*1.12,0,19)
+      x=clamp(x+dx*travel,edge,100-edge)
     }
-    if(phone)x=clamp(x,12,88)
+    return [x/100,(54+(y-54)*scaleY)/100]
+  })
+  s.players.forEach((p,i)=>{
     const d=dogs[i]
-    d.style.left=x+'%'
-    d.style.top=y+'%'
-    d.style.zIndex=String(Math.round(y*10)+i)
+    const [x,y]=positions[i],[ox,oy]=positions[1-i]
+    d.style.left=x*100+'%'
+    d.style.top=y*100+'%'
     d.classList.toggle('selected',selected===i&&(pointerMode||status.peer))
     const pose=p.walk?'walk':phase==='hugging'?'hug':phase==='sleeping'?'sleep':(phase==='reward'||phase==='serve'&&a.step>0&&a.t<.48&&a.step%2===i)?'happy':'idle'
-    const view=p.walk?p.view:'front'
-    const sig=[pose,s.wear[i],view].join('-')
-    if(sprites[i]!==sig){
-      pups[i].innerHTML=dogSVG(i,pose,s.wear[i],view)
-      sprites[i]=sig
-    }
-    pups[i].style.transform='scaleX('+(view==='side'||pose==='hug'?p.face:1)+')'
+    paintDog(pups[i],i,{
+      x,y,ox,oy,pose,wear:s.wear[i],view:p.walk?p.view:'front',face:p.face,
+      still:!p.walk&&!s.players[1-i].walk,embrace:phase==='hugging'
+    })
   })
-  if(!a){
-    const nearby=s.players.map((_,i)=>canPlay(i)?nearestSpot(i)?.[0]:'')
-    const active=nearby.join(':')
-    if(lastInteraction!==active){
-      lastInteraction=active
-      for(const bubble of document.querySelectorAll('.bubble')){
-        const id=bubble.dataset.do.split(':').at(-1)
-        const key=nearby.indexOf(id)
-        bubble.classList.toggle('nearby',key>=0)
-        bubble.dataset.key=key===0?'E':'Enter'
-      }
-    }
-  }
 }
 function drawActivity(){
   const a=s.act,phase=a?.phase
@@ -498,10 +478,9 @@ function drawActivity(){
   if(phase==='heat')$('#needle').style.left=gauge(a.t+displayMoment())*100+'%'
   if(phase==='serve'||phase==='fly'){
     const progress=phase==='serve'?0:Math.min(1,(a.t+displayMoment())/flightTime(a.step))
-    const f=$('#flying'),btn=overlay.querySelector('.active')
+    const f=$('#flying')
     f.style.left=(a.step%2?69-38*progress:31+38*progress)+'%'
     f.style.top=(68-24*4*progress*(1-progress))+'%'
-    btn.classList.toggle('ready',phase==='serve'||progress>=.72)
   }
 }
 function update(time){
@@ -519,7 +498,7 @@ function update(time){
 }
 function playTrail(){
   const t=s.trip
-  if(tab&&tab!=='room'&&tab!=='help')dismiss()
+  if(tab&&tab!=='room')dismiss()
   const id=[status.role,t.id,t.phase,t.level].join('.')
   if(id!==seenTrip){
     if(!seenTrip){
@@ -587,7 +566,6 @@ function acceptInvitation(){
     show('room')
     $('#join input').value=code
     $('#join button').focus()
-    notify('已填好房间码，点「加入房间」和伙伴一起玩。')
   }
 }
 acceptInvitation()

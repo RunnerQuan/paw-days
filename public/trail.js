@@ -1,4 +1,6 @@
 // Shared world, expressed in design pixels. The room host runs fixed 120 Hz physics.
+import {makeRally,validRally,stepRally} from './rally.js'
+import {makeSkip,validSkip,stepSkip} from './skip.js'
 export const W=1200, H=660, STEP=1/120
 export const PULL_TIME=.48
 export const levels=[
@@ -19,7 +21,7 @@ export const levels=[
     ground:[[0,450,527],[941,259,488],[296,337,313],[673,140,393]],
     start:[74,176],goal:[1092,488],
     pads:[null,[552,313]],keys:[[742,348],[396,265]],
-    ferry:[450,162,527,784,5.4],fence:[473,313],boost:1,mark:244,mode:'spring'
+    ferry:[450,162,527,784,5.4],fence:[473,313],boost:1,mode:'spring'
   },{
     name:'山谷快递员',sky:'valley',par:48,daily:'work',
     ground:[[0,470,526],[869,331,526],[272,222,335],[609,165,282],[896,114,350]],
@@ -31,13 +33,19 @@ export const levels=[
     ground:[[0,368,533],[869,331,513],[221,248,270],[560,140,231],[874,142,420]],
     start:[81,188],goal:[1110,513],
     pads:[[390,270],[949,420]],keys:[[627,184],[995,470]],
-    ferry:[368,158,533,714,6],fence:[896,513],boost:0,mark:201,mode:'night'
+    ferry:[368,158,533,714,6],fence:[896,513],boost:0,mode:'night'
   },{
     name:'云端牵爪',sky:'dawn',par:54,
     ground:[[0,333,530],[896,304,520],[305,212,347],[750,206,347]],
     start:[84,185],goal:[1103,520],
     pads:[[456,347],[900,347]],keys:[[641,191],[844,302]],
     bridge:[517,233,347],fence:[783,347],mode:'tether'
+  },{
+    name:'星星接力',mode:'rally',sky:'moonlit',par:36,
+    ground:[[0,1200,536]],start:[270,840],goal:[1100,536],pads:[null,null],keys:[]
+  },{
+    name:'海风跳绳',mode:'skip',sky:'sea',par:23,
+    ground:[[0,1200,535]],start:[385,690],goal:[1102,535],pads:[null,null],keys:[]
   }
 ]
 const bound=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
@@ -54,6 +62,7 @@ function pup(x,y) {
 export function createTrail(level,id){
   const l=levels[level]
   return {id,level,phase:'running',time:0,sub:0,started:false,falls:0,lit:false,latched:false,
+    rally:l.mode==='rally'?makeRally():null,skip:l.mode==='skip'?makeSkip():null,
     advance:0,drive:0,boosted:false,broken:false,keys:[false,false],parcel:l.mode==='parcel'?1:-1,
     flight:0,from:[0,0],ready:[false,false],wait:0,duo:l.start.map(x=>pup(x,l.ground[0][2])),
     reward:0,stars:0,hearts:0,bonus:false,hook:null,linked:false}
@@ -69,6 +78,9 @@ const validTwo=(o,test)=>Array.isArray(o)&&o.length===2&&test(o[0])&&test(o[1])
 export function validTrail(t){
   if(t===null)return true
   if(!t||!levelIndex(t.level)||!Number.isSafeInteger(t.id)||!['running','won','paused'].includes(t.phase))return false
+  if(levels[t.level].mode==='rally'?!validRally(t.rally):t.rally!=null)return false
+  if(levels[t.level].mode==='skip'?!validSkip(t.skip):t.skip!=null)return false
+  if(t.skip&&(t.skip.score===6)!==t.latched)return false
   const numbers=['time','sub','falls','advance','drive','flight','wait','reward','stars','hearts']
   return numbers.every(k=>Number.isFinite(t[k])&&t[k]>=0&&t[k]<1e8)
     && ['started','lit','latched','boosted','broken','bonus','linked'].every(k=>bool(t[k]))
@@ -262,7 +274,7 @@ function motion(t,i,prev,tiles,dt){
     const [x,y]=pendulum(t)
     if(Math.hypot(p.x-x,p.y-(p.spring?19:43)-y)<43)return respawn(t,p,false)
   }
-  if(!t.keys[i]){
+  if(l.keys[i]&&!t.keys[i]){
     const [x,y]=l.keys[i]
     if(Math.abs(p.x-x)<39&&Math.abs(p.y-34-y)<48){t.keys[i]=true;fx(p,'spark')}
   }
@@ -291,6 +303,8 @@ function physics(t,dt){
     motion(t,0,prev,tiles,dt)
     motion(t,1,prev,tiles,dt)
   }
+  if(t.rally)stepRally(t,dt)
+  if(t.skip)stepSkip(t,dt)
   const [x,y]=l.goal
   t.ready=t.duo.map(p=>p.stand>=0&&Math.abs(p.x-x)<=78&&Math.abs(p.y-y)<6)
   t.wait=unlocked(t)&&t.ready.every(Boolean)?t.wait+dt:0

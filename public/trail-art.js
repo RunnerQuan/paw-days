@@ -1,4 +1,6 @@
 // Scenery is drawn in the same coordinate system as the solid surfaces in trail.js.
+import {rallyArt} from './rally.js'
+import {skipArt} from './skip.js'
 import {icon} from './icons.js'
 
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
@@ -133,8 +135,7 @@ function plate([x,y],i){
     </g>
     <rect x="-45" y="0" width="90" height="9" rx="4.5" fill="#fdd482"/>
     <circle cy="5" r="14" fill="${color}"/>
-    <text text-anchor="middle" y="10" font-size="14" fill="#52301c" stroke="none">${i+1}P</text>
-    <g class="pad-marker"><path d="M-12-45Q-13-48-8-48H8Q13-48 12-45L3-34Q0-30-3-34Z" fill="${color}"/></g>
+      ${inset('paw',0,5,21)}
     <g class="pings">${use('spark',-43,-24,.83)}${use('spark',44,-15,.56)}</g>
   </g>`)
 }
@@ -217,27 +218,20 @@ function gift(){
     ${inset('heart',0,1,24)}
   </g>`
 }
-function springSpot(l){
-  return g(l.mark,l.ground[0][2],`<g class="spring-spot">
-    <ellipse rx="52" ry="8" fill="#fff4bc" stroke="#db8646" stroke-dasharray="6 5"/>
-    <path fill="none" d="M-13-25L0-35L13-25M-13-10L0-20L13-10" stroke-width="8" stroke="#905435"/>
-    <path fill="none" d="M-13-25L0-35L13-25M-13-10L0-20L13-10" stroke-width="4" stroke="#ffe36f"/>
-  </g>`)
-}
 export function landscape(l){
   const night=l.mode==='night'
   return `<svg class="landscape" viewBox="0 0 1200 660" preserveAspectRatio="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7" stroke="#653f27" fill="#653f27" aria-hidden="true">
     ${definitions()}
-    ${l.mode==='tether'?'':stream(night)}
+    ${['tether','rally','skip'].includes(l.mode)?'':stream(night)}
     ${l.lift?transport(l.lift,true):''}
     ${l.ferry?transport(l.ferry,false):''}
-    ${l.ground.map(hill).join('')}
+    ${l.mode==='skip'?skipArt():l.ground.map(hill).join('')}
     ${house(l.goal)}
     ${l.bridge?crossing(l.bridge):''}
     ${l.fence?barrier(l.fence):''}
     ${l.pads.map((pad,i)=>pad?plate(pad,i):'').join('')}
     ${l.keys.map(token).join('')}
-    ${l.mark?springSpot(l):''}
+    ${l.mode==='rally'?rallyArt():''}
     ${night?swing():''}
     ${l.mode==='parcel'?gift():''}
     <g class="ribbon" fill="none"><path class="string" stroke="#874633" stroke-width="6"/><path class="string" stroke="#ff9281" stroke-width="3.6" stroke-dasharray="5 3"/><g class="knot">${inset('heart',0,0,31)}</g></g>

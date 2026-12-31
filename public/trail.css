@@ -6,16 +6,18 @@
 .landscape{display:block;overflow:visible;stroke-linecap:round}
 .landscape text{font-family:Paw,'Microsoft YaHei',sans-serif}
 .sky{object-fit:fill}
+.rope-front{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:8;pointer-events:none}
+.skip-shell.full{animation:pearl .53s ease-in-out both}
+@keyframes pearl{0%,100%{transform:scale(1)}36%{transform:scale(1.32) rotate(9deg)}68%{transform:scale(.96) rotate(-4deg)}}
 #trail[data-sky="moonlit"]{background:#4453a2}
 #trail[data-sky="moonlit"] .landscape{filter:saturate(.9) brightness(.94)}
-.landscape .gate-open,.cleared .gate-closed,.taken,.smashed .fence,.boosted .spring-spot,.plate:not(.on) .pad-light,.plate:not(.on) .pings,.plate.on .pad-marker{display:none}
+.landscape .gate-open,.cleared .gate-closed,.taken,.smashed .fence,.plate:not(.on) .pad-light,.plate:not(.on) .pings{display:none}
 .landscape.cleared .gate-open{display:inline}
 .cleared .cabin-inside{fill:url(#land-door)}
 .plate.on .pressure{transform:translateY(11px)}
 .pressure{transition:transform .12s}
-.bob,.pad-marker,.spring-spot{animation:drift-item 1.8s ease-in-out infinite}
+.bob{animation:drift-item 1.8s ease-in-out infinite}
 .collect1 .bob{animation-delay:-.7s}
-.pad-marker,.spring-spot{animation-duration:1s}
 @keyframes drift-item{0%,100%{transform:translateY(2px)}50%{transform:translateY(-6px)}}
 .pings,.gate-open{animation:ambient .88s ease-in-out infinite alternate}
 .tide{animation:tide 4s ease-in-out infinite alternate}
@@ -46,7 +48,7 @@
 .poof .icon{width:.27em;height:.27em}
 @keyframes puff{0%{opacity:.95;transform:translate(-50%,-50%) scale(.32)}40%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(84deg)}}
 .trail-tools{position:absolute;top:max(1.22rem,env(safe-area-inset-top));left:var(--pad);right:var(--pad);display:flex;align-items:center;gap:.83rem;pointer-events:none}
-.trail-tools button,.trail-tip{pointer-events:auto}
+.trail-tools button{pointer-events:auto}
 .trail-name{gap:.62rem;border-radius:1.42rem;padding:.43rem .9rem .52rem .7rem;font-size:1.25rem;line-height:1.22}
 .trail-name .icon:first-child{width:2.08em;height:2.08em;transform:rotate(-5deg)}
 .trail-name span{text-align:left}
@@ -64,24 +66,19 @@
 .tracker{opacity:.55;filter:saturate(.62);color:#603822;transition:.18s}
 .tracker.got{opacity:1;filter:none;animation:track .35s}
 @keyframes track{50%{transform:scale(1.35) rotate(14deg)}}
-.trail-tip{position:absolute;top:15.8%;left:50%;transform:translateX(-50%);border-radius:3rem;display:flex;gap:.56rem;line-height:1.25;font-size:1.05rem;padding:.53rem 1.32rem .53rem .77rem;max-width:82%;width:max-content;background:#fffff0eb;border:2px solid #865634;box-shadow:0 .18rem #89533054}
-.trail-tip .icon{width:1.69rem;height:1.69rem;transform:rotate(-11deg)}
-.trail-tip:hover{background:#fff0ba}
 .trail-pads{position:absolute;bottom:max(1.1rem,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;left:var(--pad);right:var(--pad);pointer-events:none}
 .pad-set{display:flex;align-items:center;gap:.51rem;padding:.5rem .77rem .59rem;pointer-events:auto;border-radius:1.55rem;touch-action:none}
 .pad-user{display:flex;align-items:center;gap:.53rem;border-right:2px solid #d9ba8f;padding-right:.94rem;margin-right:.15rem;font-size:1.08rem}
 .pad-user span{display:grid;place-items:center;width:2.8rem;height:2.8rem;background:var(--player);border-radius:50%;border:2px solid var(--edge)}
 .pad-user svg{width:91%;height:91%}
 .pad-btn{display:flex;gap:.34rem;font-size:.89rem;min-height:2.85rem;touch-action:none;-webkit-touch-callout:none}
-.pad-btn kbd{border:2px solid var(--edge);border-radius:.73rem;font:1.17rem/1 Paw,'Microsoft YaHei',sans-serif;display:grid;place-items:center;min-width:2.35rem;height:2.25rem;padding:0 .33rem;background:#fffefa;color:var(--ink);box-shadow:inset 0 -3px #eedebf,0 2.5px var(--edge);transition:transform .08s,box-shadow .08s}
+.pad-btn .touch-icon{border:2px solid var(--edge);border-radius:.73rem;font:1.52rem/1 Paw,'Microsoft YaHei',sans-serif;display:grid;place-items:center;min-width:2.35rem;height:2.25rem;padding:0 .33rem;background:#fffefa;color:var(--ink);box-shadow:inset 0 -3px #eedebf,0 2.5px var(--edge);transition:transform .08s,box-shadow .08s}
 .pad-down span,.pad-l span,.pad-r span{display:none}
 .pad-jump,.pad-use{margin-left:.27rem}
-.pad-jump kbd,.pad-use kbd{background:var(--player);box-shadow:inset 0 2px #ffffff90,inset 0 -3px #7b463c2e,0 2.5px var(--edge)}
-.pad-btn.pressed kbd,.pad-btn:active kbd{transform:translateY(.18rem);box-shadow:inset 0 3px #ba623e32,0 0 0 .2rem #f9c84599;background:#ffdb83}
-.pad-use.cool kbd{filter:saturate(.28);opacity:.68}
-.pad-use.passing kbd{background:#ffdf65}
+.pad-jump .touch-icon,.pad-use .touch-icon{background:var(--player);box-shadow:inset 0 2px #ffffff90,inset 0 -3px #7b463c2e,0 2.5px var(--edge)}
+.pad-btn.pressed .touch-icon,.pad-btn:active .touch-icon{transform:translateY(.18rem);box-shadow:inset 0 3px #ba623e32,0 0 0 .2rem #f9c84599;background:#ffdb83}
+.pad-use.cool .touch-icon{filter:saturate(.28);opacity:.68}
 .paired .trail-pads{justify-content:center}
-
 
 .trail-mask{position:absolute;inset:0;background:#55322252;display:flex;justify-content:center;align-items:flex-start;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:1rem}
 #trail:not([data-phase="running"]) .trail-frame *{animation-play-state:paused}
@@ -105,11 +102,7 @@
 .stars{display:flex;align-items:center;justify-content:center;gap:.12rem}
 .stars .icon{width:1.21rem;height:1.21rem}
 .dim{filter:grayscale(.8);opacity:.33}
-.trail-guide{display:flex;flex-direction:column;gap:.44rem;font-size:.95rem}
 .adventure-card p{margin:0;display:flex;align-items:center;gap:.6rem;text-align:left;line-height:1.5}
-.trail-guide svg{width:2.24rem;height:2.24rem;flex-shrink:0}
-.lesson{background:#ffebbd;padding:.72rem .84rem;border-radius:.85rem;font-size:.99rem}
-.goal-text{font-size:.88rem;color:#926035;justify-content:center}
 .finished-card{max-width:32rem}
 .finished-card .stars{gap:.62rem}
 .finished-card .stars .icon{width:3.55rem;height:3.55rem;filter:drop-shadow(0 .2rem #ca8f38)}
@@ -133,28 +126,24 @@
   .trail-name .icon:first-child{width:1.87rem;height:1.87rem}
   .trail-meter .run-clock{font-size:1.04rem;margin-right:.12rem;padding-right:.37rem}
   .run-clock .icon,.tracker{width:1.67rem;height:1.67rem}
-  .trail-tip{font-size:.92rem;padding:.3rem .86rem .3rem .52rem;gap:.35rem}
   .trail-pads{bottom:max(.73rem,env(safe-area-inset-bottom))}
   .pad-set{gap:.41rem;padding:.3rem .63rem .47rem;border-radius:1.2rem}
   .pad-user{gap:.32rem;font-size:1rem;padding-right:.52rem}
   .pad-user span{width:2.36rem;height:2.36rem}
-  .pad-btn kbd{height:2.27rem;min-width:2.34rem;padding:0 .22rem;font-size:1.04rem}
+  .pad-btn .touch-icon{height:2.27rem;min-width:2.34rem;padding:0 .22rem;font-size:1.04rem}
   .pad-jump,.pad-use{margin-left:.05rem}
   .pad-btn{min-height:2.46rem;gap:.28rem}
   .pad-l,.pad-r,.pad-down{min-width:2.42rem}
 }
-
 
 @media(max-width:800px),(max-height:500px){
   .trail-nav .paper span,.pad-user strong{display:none}
   .trail-nav .paper{width:2.74rem}
   .trail-name small{font-size:.68em}
   .trail-name{font-size:1rem}
-  .pad-btn kbd{min-width:2.66rem;height:2.54rem}
+  .pad-btn .touch-icon{min-width:2.66rem;height:2.54rem}
   .pad-user{border:none;padding:0}
   .trail-pads{bottom:max(.46rem,env(safe-area-inset-bottom))}
-  .trail-tip{font-size:.85rem;top:15%;padding:.25rem .65rem .25rem .43rem}
-  .trail-tip .icon{width:1.37rem;height:1.37rem}
   .trail-enter{font-size:.95rem;height:2.89rem;padding:0 .73rem;gap:.3rem}
   .trail-enter .icon{width:1.72rem}
 }
@@ -162,7 +151,6 @@
   .trail-tools{top:.43rem}
   .pad-set{padding:.21rem .5rem .32rem}
   .trail-name{font-size:.97rem;padding:.21rem .49rem}
-  .trail-tip{top:13.9%}
   .pad-btn{min-height:2.56rem}
   .pad-jump span,.pad-use span{display:none}
   .trail-nav .paper,.trail-meter{height:2.6rem}
@@ -173,20 +161,16 @@
   .adventure-card h2{font-size:1.25rem}
   .stages button{padding:.14rem .17rem .34rem}
   .stages span{font-size:1.04rem}
-  .trail-guide{gap:.09rem;font-size:.86rem}
-  .trail-guide svg{width:1.64rem;height:1.64rem}
-  .lesson{padding:.4rem .64rem;font-size:.89rem}
-  .goal-text{font-size:.82rem}
   .trail-choices .action{min-height:2.32rem;padding:.33rem .73rem}
 }
 @media(pointer:coarse) and (min-aspect-ratio:1/1){
-  .pad-btn kbd{min-width:min(7.5vw,3.32rem);height:min(10dvh,3rem)}
+  .pad-btn .touch-icon{min-width:min(7.5vw,3.32rem);height:min(10dvh,3rem)}
   .pad-user strong,.pad-btn span{display:none}
   .paired .trail-pads{left:max(1.4rem,env(safe-area-inset-left));right:max(1.4rem,env(safe-area-inset-right))}
   .paired .pad-set{flex:1;pointer-events:none}
   .paired .pad-btn{pointer-events:auto}
   .paired .pad-down{margin-right:auto}
-  .paired .pad-btn kbd{min-width:4rem}
+  .paired .pad-btn .touch-icon{min-width:4rem}
 }
 @media(max-width:670px){
   .trail-name .icon:last-child,.pad-btn span{display:none}
@@ -215,7 +199,6 @@
   .course:after{content:'';position:absolute;left:0;right:0;top:99.75%;height:30dvh;background:linear-gradient(#e6b97c,#ffda9c 14%,#f4bf7b);border-top:2px solid #aa663c;box-shadow:inset 0 3px #ffe7a2}
   .runner{--size:9.5vw}
   .player-pin{font-size:2vw;padding:.18em .46em}
-  .trail-tip{top:max(15%,6.2rem);font-size:1.03rem;padding:.55rem .87rem;gap:.32rem;max-width:91%}
   .trail-tools{left:.74rem;right:.74rem;top:max(1rem,env(safe-area-inset-top));gap:.52rem}
   .trail-nav .paper,.trail-nav .paper:not(:has(span)){width:2.67rem;height:2.67rem;padding:0}
   .trail-nav span{display:none}
@@ -231,7 +214,7 @@
   .pad-user{display:flex;border:0}
   .pad-user span{width:min(9.5vw,3.2rem);height:min(9.5vw,3.2rem)}
   .pad-user strong,.pad-btn span{display:inline}
-  .pad-set .pad-btn kbd{min-width:min(3.7rem,10.4vw);height:min(5.47dvh,3.8rem);font-size:1.2rem;padding:0 .32rem}
+  .pad-set .pad-btn .touch-icon{min-width:min(3.7rem,10.4vw);height:min(5.47dvh,3.8rem);font-size:1.2rem;padding:0 .32rem}
   .pad-btn{flex:1}
   .pad-l span,.pad-r span{display:none}
   .paired .trail-pads{bottom:5.5%}
@@ -247,7 +230,6 @@
   .pad-set.p0 .pad-jump span,.pad-set.p0 .pad-down span{display:inline}
   .trail-nav .paper,.trail-nav .paper:not(:has(span)){width:2.43rem;height:2.43rem}
   .trail-nav .icon{width:1.38rem;height:1.38rem}
-  .trail-tip{top:max(13%,5.6rem);line-height:1.37}
   .trail-nav{gap:.3rem}
   .trail-name{padding:.28rem .48rem;font-size:.88rem}
   .trail-tools{gap:.33rem}
@@ -257,63 +239,51 @@
   .trail-name .icon:first-child,.pad-use span,.pad-set.p0 .pad-down span{display:none}
   .trail-nav .paper,.trail-nav .paper:not(:has(span)){width:2.34rem;height:2.34rem}
   .pad-set{gap:.22rem;padding:.38rem .56rem .5rem}
-  .pad-set .pad-btn kbd{font-size:1rem}
+  .pad-set .pad-btn .touch-icon{font-size:1rem}
 }
 @media(max-height:620px) and (max-aspect-ratio:1/1){
   .trail-pads{gap:.52rem;bottom:.74rem}
   .pad-set{padding:.21rem .52rem .34rem}
-  .trail-tip{font-size:.88rem;top:12.3%}
   .pad-user span{height:2.34rem;width:2.34rem}
   .pad-btn{min-height:2.3rem}
 }
 @media(prefers-reduced-motion:reduce){#trail *{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:0s!important}}
 
-
 .ribbon{display:none}
 .ribbon.on{display:inline}
-.pad-btn.passing kbd{background:#ffdf65}
 .stages{grid-template-columns:repeat(6,1fr)}
 .stages b{font-size:.73rem}
 .restart-one{display:flex;align-items:center;justify-content:center;gap:.54rem}
 .restart-one small{font-size:.79rem;color:#8e5731}
 .restart-one .mini-tr{font-size:.8rem}
-.touch-icon,.status-copy{display:none}
-@media(min-aspect-ratio:1/1){
-  .headroom .trail-tip{opacity:.12;pointer-events:none}
-  .trail-tip{transition:opacity .14s}
-}
 @media(max-width:1180px){.pad-down span{display:none}}
 @media(max-width:855px),(max-height:510px){.pad-user strong{display:none}}
 @media(max-width:660px){
   .pad-set{padding:.21rem .35rem .35rem}
-  .pad-set .pad-btn kbd{font-size:.98rem;min-width:2.23rem}
+  .pad-set .pad-btn .touch-icon{font-size:.98rem;min-width:2.23rem}
   .pad-btn{min-width:2.23rem}
   .restart-one{gap:.24rem}
   .restart-one small{display:none}
   .stages{grid-template-columns:repeat(3,1fr);row-gap:.5rem}
-  .trail-guide{font-size:.85rem}
 }
 @media(max-aspect-ratio:1/1) and (min-height:640px){
   .trail-tools{top:max(1.36rem,env(safe-area-inset-top))}
-  .trail-tip{top:max(12%,5.32rem)}
   .course{bottom:40%;height:min(66vw,46dvh)}
   .course:after{height:43dvh;background:repeating-linear-gradient(0deg,#eac28a 0 2px,#ffdcaa 2px 4px,#ffda9d 5px 4.5rem);border-top:3px solid var(--edge)}
   .sky{height:63%}
   .trail-pads{width:min(92%,36rem);gap:1.7dvh;bottom:max(1.8dvh,env(safe-area-inset-bottom))}
   .trail-pads .pad-set{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.47rem;justify-content:stretch;padding:.45rem .88rem .82rem;height:16.75dvh;max-height:14.6rem;grid-template-rows:28% auto}
   .pad-user{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-start;margin:0;gap:.59rem}
-  .pad-user strong,.status-copy{display:inline}
+  .pad-user strong{display:inline}
   .pad-user span{height:min(4.22dvh,3rem);width:min(4.22dvh,3rem);border-width:1.8px}
   .pad-user strong{font-size:1.1rem}
-  .status-copy{margin-left:auto;font-size:.91rem;color:var(--deep)}
   .pad-set .pad-btn{margin:0;align-self:stretch;font-size:1rem;flex-direction:column;gap:.15rem;border:2px solid var(--edge);border-radius:1.1rem;background:#fffef4;box-shadow:inset 0 -4px #f0d293,0 3px var(--edge)}
-  .pad-btn kbd{display:none}
+  .pad-btn .touch-icon{display:none}
   .pad-set .pad-btn span,.pad-set.p0 .pad-down span{display:block;font-size:.88rem}
   .pad-set .pad-r{margin-right:.36rem}
   .pad-set .touch-icon{display:flex;align-items:center;justify-content:center;font-size:1.58rem;line-height:1}
   .touch-icon .icon{width:1.47rem;height:1.47rem}
   .pad-set .pad-jump,.pad-set .pad-use{background:var(--player);box-shadow:inset 0 -4px #6338191c,0 3px var(--edge)}
-  .pad-set .passing{background:#ffdb73}
   .pad-set .cool{filter:saturate(.42)}
   .pad-set .pressed{transform:translateY(3px);background:#ffe27e;box-shadow:inset 0 2px #b66e2a2b,0 0 0 .2rem #fff2a7}
   #trail.paired .course{bottom:29%}
@@ -322,17 +292,13 @@
   #trail.paired .pad-set{height:19.5dvh}
 }
 @media(min-aspect-ratio:1/1) and (max-height:390px){
-  .trail-guide{font-size:.8rem}
-  .goal-text{display:none!important}
   .stages{grid-template-columns:repeat(6,1fr)}
   .stages b{font-size:.7rem}
-  .trail-guide p{line-height:1.22}
   .adventure-card{gap:.43rem;padding:.64rem 1rem .8rem}
 }
 
-
 @media(pointer:coarse) and (min-aspect-ratio:1/1),(pointer:coarse) and (max-height:639px){
-  .pad-btn kbd{display:none}
+  .pad-btn .touch-icon{display:none}
   .pad-set .pad-btn{
     min-width:clamp(40px,6.35vw,5.3rem);height:clamp(37px,10.5dvh,4.1rem);display:flex;align-items:center;
     justify-content:center;padding:0 .15rem;font-size:clamp(10px,1.5vw,1rem);background:#fffef5;
@@ -342,7 +308,6 @@
   .pad-set .pad-btn span{display:block;white-space:nowrap}
   .pad-set .pad-l span,.pad-set .pad-r span{display:none}
   .pad-set .pad-jump,.pad-set .pad-use{background:var(--player);box-shadow:inset 0 -3px #79442a29,0 2px var(--edge)}
-  .pad-set .passing{background:#ffdb73}
   .pad-set .cool{filter:saturate(.42)}
   .pad-set .pressed{transform:translateY(2px);background:#ffe27e;box-shadow:inset 0 2px #b66e2a2b,0 0 0 .2rem #fff2a7}
   .paired .pad-set .pad-btn{min-width:min(14vw,5.8rem)}
@@ -355,4 +320,47 @@
 }
 @media(min-aspect-ratio:1/1) and (max-width:750px) and (pointer:coarse){
   .pad-set .pad-user{display:none}
+}
+
+.touch-icon .icon{width:1.38rem;height:1.38rem}
+@media(pointer:fine) and (min-aspect-ratio:1/1),(pointer:fine) and (max-height:639px){.trail-pads .pad-set .pad-btn span{display:none}}
+@media(pointer:coarse),(max-aspect-ratio:1/1) and (min-height:640px){.pad-set .pad-btn .touch-icon{background:none;box-shadow:none;border:0;min-width:0;height:auto;padding:0}}
+
+/* Level selection and run results */
+.run-score{display:flex;align-items:center;white-space:nowrap;font-size:1.14em}
+.run-score svg{width:1.55em;height:1.55em;margin-right:.24em}
+.player-pin .contribution{display:none}
+.player-pin.got .contribution{
+  display:block;position:absolute;top:-.38em;right:-.46em;width:1.12em;height:1.12em;
+  border:.1em solid var(--ink);border-radius:50%;background:#fffbed;color:#235c41
+}
+.adventure-card .stages{grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:.6rem}
+.stages button{min-width:0}
+.adventure-card .stages b{font-size:.92rem;text-wrap:balance}
+.best-time{color:#86542f;font-size:.92rem}
+.adventure-card .prize{flex-wrap:wrap}
+@media(max-width:525px) and (max-aspect-ratio:1/1){
+  .trail-name .icon:first-child{display:none}
+  .trail-meter .tracker{display:block;width:1.2rem;height:1.2rem}
+  .run-score{font-size:1em}
+  .run-score svg{width:1.22rem;height:1.22rem;margin-right:.13em}
+}
+@media(max-width:370px) and (pointer:coarse){
+  .pad-set.p0 .pad-down span{display:block}
+}
+@media(max-width:570px) and (max-aspect-ratio:1/1){
+  .adventure-card .stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .adventure-card .stages button{
+    display:grid;grid-template-columns:2.25rem 1fr;justify-items:center;
+    padding:.48rem .55rem .6rem;gap:.17rem .3rem
+  }
+  .adventure-card .stages span{grid-row:1/3}
+  .adventure-card .stages b{grid-area:1/2;font-size:.91rem}
+  .adventure-card .stages .stars{grid-area:2/2}
+}
+@media(max-height:460px) and (min-aspect-ratio:1/1){
+  .adventure-card .stages{gap:.4rem}
+  .adventure-card .stages button{gap:.1rem;padding:.23rem .1rem .39rem}
+  .adventure-card .stages b{font-size:.86rem}
+  .adventure-card .stages .icon{width:1rem;height:1rem}
 }

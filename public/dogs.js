@@ -59,6 +59,15 @@ function features(s) {
   return eyes(s) + muzzle
 }
 
+function profileEar(s,art) {
+  const [x,y]=s.yellow?[547,364]:[562,901]
+  const tilt=s.pose==='dash'?18:s.pose==='leap'?10:s.run?6:s.walk?3:0
+  if(!tilt||!s.anim)return art
+  const angle=s.yellow?tilt:tilt*.4
+  return group(`rotate(${-angle} ${x} ${y})`,
+    rock(s.walk,x,y,angle*.7,s.period/2,art))
+}
+
 function goldenHead(s) {
   const w = s.w
   if (s.side) {
@@ -66,7 +75,7 @@ function goldenHead(s) {
     return path(skull + 'Q547 446.3 490 446Z', gold) +
       path('M460 409Q492 450 604 426L597 437Q546 448 490 446Q466 437 460 409', '#e8cfa9') +
       line(skull, w) + line('M494 446.6Q539 447.1 594 439.2', 8.6, red) +
-      line('M524.2 363.7C518 388.8 512.8 408.8 524.3 422.5C538.7 440.1 575.9 435.4 584.6 414.9C593.6 394.8 582 382.1 570.8 363.8', w) +
+      profileEar(s,line('M524.2 363.7C518 388.8 512.8 408.8 524.3 422.5C538.7 440.1 575.9 435.4 584.6 414.9C593.6 394.8 582 382.1 570.8 363.8', w)) +
       features(s)
   }
   const skull = 'M213.7 425.8C194.8 432.3 182.5 416.1 183.6 397.6C184.4 379.4 195.7 371.2 208.6 360.6C219.3 351.9 225.9 341.7 237.2 333.9C251.6 323.4 269.1 318 288.2 318.4C313.7 318.6 336 329 352.4 347.6C362.3 358.6 371 361.8 380.9 371.6C394.6 385.9 394 406.9 383.6 419.2Q374.3 430.5 359.8 425.1'
@@ -88,7 +97,7 @@ function whiteHead(s) {
     const rear = 'M595.8 874.3C621.7 888.9 636.5 940.3 613.3 976.6'
     const ear = 'M540.3 867.2Q542.6 863.2 547.1 861.4C554.1 852.5 564.4 846.8 572.5 855.2C582.9 864.8 588.4 870.6 583.2 884.4Q586.6 894.1 578 904.1Q575.2 909.2 565 912.6Q550.4 916.4 542.4 907.8'
     return path(front + 'L544 866L585 871' + rear.replace('M', 'L') + 'L613 994L485 995Z', white) +
-      line(front, w) + line(rear, w) + path(ear, white, w) +
+      line(front, w) + line(rear, w) + profileEar(s,path(ear, white, w)) +
       line('M536 879L534.2 883.1', 8.1) + features(s)
   }
   const ear1 = 'M230.1 866Q226.3 860.3 220.9 860.4C212.2 857.2 206.4 847.6 197.8 852.2C193.3 854.7 189.9 860.9 186.8 864.4Q181.8 873.1 185.9 882.9Q184.1 890.3 188.6 895.8C190.4 905.1 200.4 907.7 207.6 910Q213.5 910.9 218.5 913.7'
@@ -109,30 +118,37 @@ function whiteHead(s) {
 // each foot leaves the floor. Front and side strides use different projections.
 function gait(s, outline, fill, w, far = false) {
   const rest = outline(0, 0, 0)
+  if (s.side && (s.pose==='leap' || s.pose==='dash' || s.pose==='brake')) {
+    const dash = s.pose==='dash', brake = s.pose==='brake'
+    const reach = dash ? 39 : brake ? 23 : 29
+    return path(outline(far ? reach+5 : -reach,brake ? 0 : far ? 14 : dash ? 2 : 6),fill,w)
+  }
   if (!s.walk || !s.anim) return path(rest, fill, w)
-  const offset = (s.side ? 23 : 4) * (far ? -1 : 1)
-  // In side view the paw moving backward relative to the body stays planted.
-  const swing = s.side && !far
-  const frames = [
-    outline(-offset, 0, 0), outline(0, swing ? 0 : 12, 0),
-    outline(offset, 0, 0), outline(0, swing ? 12 : 0, 12),
-    outline(-offset, 0, 0),
-  ]
+  // The planted paw pushes back along the floor. The other paw folds up
+  // under the belly, clears the floor, then reaches for the next step.
+  const reach = s.side ? (s.run ? 33 : 26) : 5
+  const lift = s.run ? 23 : 17
+  const frames = Array.from({length:9},(_,i)=>{
+    const j=(i+(far?4:0))%8
+    const x=[-1,-.61,0,.61,1,.73,0,-.73][j]*reach
+    const y=[0,0,0,0,0,.7,1,.55][j]*lift
+    return s.side ? outline(x,y) : outline(x,[0,.7,1,.55,0,0,0,0][j]*lift,y)
+  })
   return path(rest, fill, w, black,
-    `<animate attributeName="d" values="${frames.join(';')}" dur=".58s" repeatCount="indefinite"/>`)
+    `<animate attributeName="d" values="${frames.join(';')}" dur="${s.period}s" repeatCount="indefinite"/>`)
 }
 
 function tail(s) {
   const {yellow, side, back, anim, pose} = s
   const wag = anim && pose !== 'sleep'
-  const dur = pose === 'happy' ? .29 : s.walk ? .5 : yellow ? .89 : 1.1
+  const dur = pose === 'happy' ? .29 : s.walk ? s.period : yellow ? .89 : 1.1
   if (back) {
     const tip = yellow ? oval(288, 533.6, 10.2, 9.9, gold, 6.8)
       : path('M278 1072C275.5 1057.9 295.1 1051.4 301.4 1063.6Q307.1 1077.8 290.7 1080.5', white, 9.1)
     return animate(wag, 'translate', '-2 0;2 -1;-2 0', dur, tip)
   }
   if (yellow) {
-    if (side) return rock(wag, 610, 531, 10, dur,
+    if (side) return rock(wag, 610, 531, s.run?19:10, dur,
       path('M606 521.4Q621.3 523.7 635.2 527.2Q635 541 620 542.8L602 539', gold) +
       line('M606 521.4Q621.3 523.7 635.2 527.2M622 542.8Q614 543 602 539', 8.2) +
       oval(629.5, 537.1, 4.4, 3.9))
@@ -141,7 +157,7 @@ function tail(s) {
       line('M357.5 526.4Q372.3 530.6 378.4 540M366 556Q364 548.5 358 542', 7.7) +
       oval(374, 548.2, 3.8, 4))
   }
-  if (side) return rock(wag, 620, 1067, 12, dur,
+  if (side) return rock(wag, 620, 1067, s.run?18:12, dur,
     path('M622 1058.7C651 1045 642 1074.2 617 1076', white, 9.2))
   return rock(wag, 209, 1083, 10, dur,
     path('M209.5 1071.4C193 1074.6 184.5 1089.4 192.4 1090.3Q198.8 1089.9 203.6 1086.6L213 1087.6', white, 9.1))
@@ -177,7 +193,7 @@ function frontArm(s, right) {
       ? path('M0 0C-8 7-19 17-42 17C-69 17-66 51-45 52Q-8 54 18 29', fur, w)
       : path('M1 0Q-22 24-21 44C-19 59 20 75 53 70C80 65 75 33 52 34L15 31', fur, w))
   }
-  if (pose === 'sleep' && !s.back) {
+  if ((pose === 'sleep' || pose === 'brace') && !s.back) {
     return group(local, path('M0 1Q-23 26-15 48Q-10 63 32 73C57 78 65 46 40 40L14 32', fur, w))
   }
   const arm = yellow
@@ -192,40 +208,65 @@ function frontArm(s, right) {
   const fill = continuous(contour)
   const tilt = yellow && s.back
     ? `translate(${x} ${y}) rotate(${right ? -1.3 : 2.5}) scale(1 1.03) translate(${-x} ${-y})` : ''
-  return rock(walk && anim, x, y, 6, .58, group(tilt, path(fill, fur) + line(contour, w)))
+  return rock(walk && anim, x, y, 9, s.period, group(tilt, path(fill, fur) + line(contour, w)))
 }
 
 function frontBody(s) {
   const chest = s.yellow
     ? 'M220 430H355L357 458L348 485H227L219 454Z'
     : 'M212 970H364L365 1008L355 1031H217L210 1008Z'
-  const frontPaws = !s.back && (s.pose === 'hug' || s.pose === 'sleep')
+  const frontPaws = !s.back && (s.pose === 'hug' || s.pose === 'sleep' || s.pose === 'brace')
   const arms = frontArm(s, true) + frontArm(s, false)
   return (s.back ? '' : tail(s)) + path(chest, s.fur) + (frontPaws ? '' : arms) +
     frontLegs(s) + (frontPaws ? arms : '') + (s.back ? tail(s) : '')
 }
 
+// A moving paw rolls from its heel to its toes. Both joins to the hips stay
+// rounded and attached even at full extension and on the highest passing frame.
+function stepPaw(s,x,lift) {
+  const m=s.yellow?545:555
+  const foot=m+x
+  const y=s.bottom-5-Math.min(15,lift)
+  const toe=s.yellow?'L':'M'
+  const start=s.yellow?'M490.3 442.6C477.1 488.9 472.7 537.7 507 550.5':
+    'M485.8 994.9C469.2 1041.4 477 1083 515 1093'
+  const end=s.yellow?'584 554C615.5 542.7 616.3 514.6 606.5 477.9Q600.7 453.5 597.5 437.4':
+    '595.1 1097C626.6 1085.7 631.3 1030.6 613.1 988.7'
+  return start+`C${m-28+x*.48} ${y-21} ${foot-25} ${y-22} ${foot-25} ${y-13}`+
+    `Q${foot-25} ${y-5} ${foot-18} ${y-2}${toe}${foot-12} ${y}`+
+    `Q${foot+20} ${y+4} ${foot+23} ${y-7}`+
+    `C${foot+26} ${y-16} ${m+26+x*.54} ${y-18} `+end
+}
+
 function sideBody(s) {
   const {yellow, fur, w, pose} = s
-  const outline = yellow
+  const split = s.walk&&s.anim || pose==='leap' || pose==='dash' || pose==='brake'
+  const outline = split ? (x,l)=>stepPaw(s,x,l) : yellow
     ? (x, l) => `M490.3 442.6C477.1 488.9 472.7 537.7 509.1 552.2C${514.4+x} ${578-l} ${514.7+x} ${581.5-l} ${526.6+x} ${581.7-l}Q${548.9+x} ${582.9-l} ${568.1+x} ${581.3-l}C${575+x} ${580.9-l} ${577.3+x} ${570.3-l} 581.4 555.4C615.5 542.7 616.3 514.6 606.5 477.9Q600.7 453.5 597.5 437.4`
     : (x, l) => `M485.8 994.9C469.2 1041.4 477 1083 516.5 1094.5Q${518.3+x} ${1110.1-l} ${521.3+x} ${1114.8-l}M${523.3+x} ${1122.1-l}C${526.6+x} ${1128-l} ${531.8+x} ${1124.1-l} ${542.5+x} ${1125.4-l}Q${552.2+x} ${1127.5-l} ${562.9+x} ${1125.6-l}Q${574.9+x} ${1126-l} ${583+x} ${1124-l}C${590+x} ${1118-l} ${591.2+x} ${1103-l} 594.1 1097.7C626.6 1085.7 631.3 1030.6 613.1 988.7`
   const m = yellow ? 545 : 555
-  const farLeg = (x, l) => `M${m-33} ${s.bottom-48}C${m-35+x*.6} ${s.bottom-29-l} ${m-35+x} ${s.bottom-8-l} ${m-29+x} ${s.bottom-6-l}Q${m+x} ${s.bottom-2-l} ${m+24+x} ${s.bottom-5-l}Q${m+32+x} ${s.bottom-7-l} ${m+34} ${s.bottom-42}`
+  const farLeg = (x,l) => {
+    const foot=m+x,y=s.bottom-5-l
+    return `M${m-33} ${s.bottom-48}C${m-27+x*.7} ${y-23} ${foot-28} ${y-13} ${foot-21} ${y-5}`+
+      `Q${foot-12} ${y+2} ${foot+5} ${y}Q${foot+25} ${y} ${foot+24} ${y-14}`+
+      `Q${foot+23} ${y-24} ${m+34} ${s.bottom-42}`
+  }
   const paw = yellow ? 'M523.5 467.4C515.3 499.1 519.4 517.8 540.9 518C563.2 518.4 571.7 499.6 564.3 463.3'
     : 'M532 1015.2Q525.4 1039.7 529.3 1050.3M534.3 1059.5Q539.6 1067.2 551.1 1068.1Q561.7 1065.3 563.6 1065.6Q579.2 1057.7 579.5 1030.6Q579.8 1016.4 576.7 1008.9'
   const ax = yellow ? 544 : 554, ay = yellow ? 465 : 1012
-  const arm = pose === 'hug' || pose === 'happy' || pose === 'sleep' || pose === 'leap' ? '' :
+  const arm = ['hug','happy','sleep','leap','dash','brake'].includes(pose) ? '' :
     path(continuous(paw), fur) + line(paw, w)
   const fill = (...args) => continuous(outline(...args))
-  return tail(s) + (s.walk && s.anim ? gait(s, farLeg, fur, w, true) : '') +
+  return tail(s) + (split ? gait(s, farLeg, fur, w, true) : '') +
     gait(s, fill, fur, 0) + gait(s, outline, 'none', w) +
-    rock(s.walk && s.anim, ax, ay, 29, .58, arm)
+    rock(s.walk && s.anim, ax, ay, s.run ? 45 : 33, s.period, arm)
 }
 
 function sideGesture(s, drop) {
   const arm = {
-    leap: 'M-15 4Q-9-15 40-28C74-37 79-3 51 12Q24 30 0 34',
+    leap: 'M12 0Q-8-1-42-17C-76-33-91 4-62 18Q-14 40 10 36',
+    dash: 'M-15 4Q-9-15 40-28C74-37 79-3 51 12Q24 30 0 34',
+    brake: 'M15-2Q15 37-26 51C-62 63-70 29-46 17L-25 5',
     happy: 'M8 3Q-16-4-46-25C-70-46-90-25-76-3Q-58 24-12 38',
     hug: 'M7 0Q-11 7-78 6C-117 4-115 47-76 50Q-3 53 22 28',
     sleep: 'M12 1Q-8 32-38 30C-66 27-72-8-43-10L-18-9'
@@ -272,8 +313,10 @@ function head(s, accessory) {
 
 function sprite(id, pose, view) {
   const yellow = id === 1
+  const run = pose === 'run'
   return {
-    pose, yellow, walk: pose === 'walk', side: view === 'side', back: view === 'back',
+    pose, yellow, run, walk: pose === 'walk'||run, period: run ? .35 : .46,
+    side: view === 'side', back: view === 'back',
     fur: yellow ? gold : white, w: yellow ? 8.55 : 9.65,
     bottom: yellow ? 586 : 1131, neck: yellow ? 437 : 986,
     anim: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -285,20 +328,22 @@ export function dogSVG(id, pose = 'idle', accessory = '', view = 'front') {
   const s = sprite(id, pose, view)
   const x = s.side ? 545 : 288
   const asleep = pose === 'sleep'
-  const squash = asleep ? .73 : 1
+  const squash = pose==='brace' ? .50 : asleep ? .73 : 1
   const drop = (s.bottom - s.neck) * (1 - squash)
-  const body = group(asleep ? `translate(0 ${s.bottom*(1-squash)}) scale(1 ${squash})` : '',
+  const body = group(drop ? `translate(0 ${s.bottom*(1-squash)}) scale(1 ${squash})` : '',
     s.side ? sideBody(s) : frontBody(s))
-  const skull = group(asleep ? `translate(0 ${drop})` : '', head(s, accessory))
+  const skull = group(drop ? `translate(0 ${drop})` : '', head(s, accessory))
   // Tuck the legs on the jump so even the straw hat clears the player tag.
   const happy = pose === 'happy'
-  const rhythm = happy ? .69 : s.walk ? .29 : asleep ? 3.6 : s.yellow ? 2.7 : 3.1
+  const rhythm = happy ? .69 : s.walk ? s.period/2 : asleep ? 3.6 : s.yellow ? 2.7 : 3.1
   const breath = happy ? '1 1;1 .977;1 .969;1 .977;1 1;1 1' :
-    s.walk ? '1 1;1 1.014;1 1' : '1 1;1 .988;1 1'
+    s.walk ? '1 .982;1 1.008;1 .982' : '1 1;1 .988;1 1'
   const art = (s.side && !s.yellow ? skull + body : body + skull) + (s.side ? sideGesture(s, drop) : '')
   const scene = animate(s.anim, 'scale', breath, rhythm, group(`translate(${-x} ${-s.bottom})`, art))
-  const jump = animate(s.anim && happy, 'translate', '0 0;0 -9;0 -12;0 -9;0 0;0 0', rhythm, scene)
-  return stage(`translate(64 123) scale(${s.side ? -.42 : .42} .42)`, jump)
+  const jump = s.run ? animate(s.anim,'translate','0 0;0 -7;0 0',rhythm,scene) :
+    animate(s.anim && happy, 'translate', '0 0;0 -9;0 -12;0 -9;0 0;0 0', rhythm, scene)
+  const posture = pose==='peek' ? group('rotate(-15)', jump) : jump
+  return stage(`translate(64 123) scale(${s.side ? -.42 : .42} .42)`, posture)
 }
 
 /** Front portrait without motion for use inside interface controls. */
@@ -309,4 +354,126 @@ export function dogFace(id, accessory = '') {
   const hat = accessory === 'hat'
   const center = (s.yellow ? 383 : 924) - (hat ? 14 : 0)
   return stage(`translate(64 64) scale(.55) translate(-288 ${-center})`, head(s, accessory))
+}
+
+// DOM-only motion state. No client adds anything to the shared simulation.
+const rigs = new WeakMap()
+const quiet = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+const limit = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
+const smooth = t => {
+  t=limit(t,0,1)
+  return t*t*(3-2*t)
+}
+
+function layers(rig, id, frame) {
+  const {host, pin} = rig
+  const signature = innerWidth + '/' + innerHeight + '/' + document.fonts?.status
+  if (rig.signature !== signature) {
+    const field = host.parentElement
+    const pins = field.querySelectorAll('.player-pin, .tag')
+    rig.w = field.clientWidth
+    rig.h = field.clientHeight
+    rig.size = host.offsetWidth
+    rig.widths = Array.from(pins, p => p.offsetWidth)
+    rig.pinHeight = Math.max(...Array.from(pins, p=>p.offsetHeight))
+    rig.signature = signature
+  }
+  const {w,h,size,widths} = rig
+  const dx = (frame.ox-frame.x)*w, dy = (frame.oy-frame.y)*h
+  const gap = Math.abs(dx), rise = Math.abs(dy)
+  const depth = Math.max(gap/(size*.67), rise/(size*.93))
+  const overlap = frame.embrace ? 0 : limit((1-depth)*1.45,0,1)
+  if (rig.overlap !== overlap) {
+    host.classList.toggle('passing-pup',overlap>0)
+    if (id) {
+      host.style.setProperty('--veil-l',(1-.8*overlap).toFixed(3))
+      host.style.setProperty('--veil-r',(1-.16*overlap).toFixed(3))
+    }
+    rig.overlap = overlap
+  }
+  // In a crossing, route one tag above the other before trading sides.
+  // This is continuous at dx=0, even with a delayed network snapshot.
+  const labelGap = (widths[0]+widths[1])*.5 + 7
+  const horizontal = id ? -dx : dx
+  const t = -horizontal/labelGap
+  const paired = !frame.embrace && gap < labelGap*1.38 && rise < size*1.13
+  if (!rig.paired&&paired) rig.over = (id?-dy:dy)<0 ? 1 : 0
+  const blend = smooth((labelGap*1.38-gap)/(labelGap*.38))*smooth((size*1.13-rise)/(size*.42))
+  const separation = Math.max(labelGap,gap)*(1-2*smooth((t-.32)/.65))
+  const bypass = smooth(t/.32)*(1-smooth((t-.97)/.41))
+  const edge = Math.max(...widths)*.5+3
+  const pad = Math.abs(separation)*.5 + edge
+  const origin = frame.x*w
+  const normal = limit(origin,widths[id]*.5+3,w-widths[id]*.5-3)
+  const mid = limit((frame.x+frame.ox)*w*.5,pad,w-pad)
+  const target = mid+(id?1:-1)*separation*.5
+  const center = paired ? normal+(target-normal)*blend : normal
+  const shiftX = Math.round((center-origin)*10)/10
+  const lift = rig.over===id ? Math.max(0,rig.pinHeight+7-dy) : 0
+  const shiftY = paired ? -Math.round(lift*bypass*blend*10)/10 : 0
+  const offset = shiftX+'px '+shiftY+'px'
+  if (rig.offset !== offset) {
+    pin.style.translate = offset
+    rig.offset = offset
+  }
+  if (rig.paired !== paired) host.classList.toggle('paired-pups', paired)
+  rig.paired = paired
+  return depth
+}
+
+/** Paint either kind of actor. x/y and ox/oy are normalized, absolute foot positions. */
+export function paintDog(sprite, id, frame) {
+  let rig = rigs.get(sprite)
+  if (!rig) {
+    const host = sprite.parentElement
+    rig = {host,pin:host.querySelector('.tag, .player-pin'),angle:0,stretch:1}
+    rigs.set(sprite,rig)
+  }
+  const now = performance.now()
+  const dt = Math.min(100,now-(rig.time||now))
+  rig.time = now
+  const depth = layers(rig,id,frame)
+  const reduced = !!quiet?.matches
+  let {pose,view,face,wear} = frame
+  const moving = pose==='walk'||pose==='run'
+  if (moving) {
+    rig.moved = now
+    rig.direction = face
+    rig.profile = view
+  } else if (pose==='idle' && !reduced && now-rig.moved<135 && rig.profile==='side') {
+    pose='brake'
+    view='side'
+    face=rig.direction
+  } else if (pose!=='idle') rig.moved=0
+  if (pose==='idle' && frame.still && depth<.35) {
+    pose='peek'
+    view='side'
+    face=id?1:-1
+  }
+  const stamp=[pose,view,wear,reduced].join('/')
+  if (stamp!==rig.stamp) {
+    const phase = sprite.firstElementChild?.getCurrentTime?.()||0
+    sprite.innerHTML=dogSVG(id,pose,wear,view)
+    rig.svg=sprite.firstElementChild
+    rig.host.dataset.pose=pose
+    if (!reduced && moving && rig.moving) rig.svg.setCurrentTime?.(phase)
+    rig.moving=moving
+    rig.stamp=stamp
+    rig.transform=''
+    rig.paused=false
+  }
+  if (!!frame.paused!==rig.paused) {
+    if (frame.paused) rig.svg.pauseAnimations?.()
+    else rig.svg.unpauseAnimations?.()
+    rig.paused=!!frame.paused
+  }
+  const flip=view==='side'||pose==='hug'?face:1
+  const lean=pose==='brake'?-6:frame.lean??(view==='side'&&moving?4:0)
+  const stretch=pose==='brake'?.95:frame.stretch??1
+  const blend = reduced || dt===0 ? 1 : 1-Math.exp(-dt/38)
+  rig.angle += ((reduced?0:lean)-rig.angle)*blend
+  rig.stretch += (stretch-rig.stretch)*blend
+  const sx = flip*(1+(1-rig.stretch)*.5)
+  const transform = `scale(${sx.toFixed(3)},${rig.stretch.toFixed(3)}) rotate(${rig.angle.toFixed(2)}deg)`
+  if (rig.transform!==transform) rig.svg.style.transform=rig.transform=transform
 }

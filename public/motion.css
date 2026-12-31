@@ -1,0 +1,38 @@
+/* Keep bodies, shadows and name tags in separate planes. The anchor of a
+   player is always the point on the ground directly below their own feet. */
+.course{isolation:isolate}
+.runner,.dog{
+  transform:none;
+  margin-left:calc(-.5 * var(--size));
+  margin-top:calc(-.96 * var(--size))
+}
+.dog{--size:var(--dog)}
+.runner-art,.puppy{z-index:2;transform-origin:50% 96%}
+.runner-art>svg,.puppy>svg{transform-origin:50% 96%}
+.p1>.runner-art,.p1>.puppy{z-index:3}
+.runner>.player-pin,.dog>.tag,.dog>.speech{z-index:5}
+.dog>.tag,.runner>.player-pin{transition:opacity .16s}
+.dog>.speech{z-index:6}
+.trail-fx{z-index:4}
+.runner.paired-pups>.player-pin{left:50%;bottom:102%;opacity:1}
+.runner.high.paired-pups>.player-pin{bottom:79%}
+.runner.duck.paired-pups>.player-pin{bottom:102%}
+.runner.recover .runner-art{animation:none;opacity:.72}
+
+/* At a crossing only the front coat becomes translucent. A soft, asymmetric
+   edge keeps the two profiles distinct even at identical world coordinates. */
+.passing-pup>.runner-art,.passing-pup>.puppy{
+  filter:drop-shadow(0 0 1px var(--player)) drop-shadow(0 0 2px var(--player))
+}
+.passing-pup.p1>.runner-art,.passing-pup.p1>.puppy{
+  mask-image:linear-gradient(90deg,rgb(0 0 0 / var(--veil-l)) 22%,rgb(0 0 0 / var(--veil-r)) 78%)
+}
+.passing-pup .walker-shadow,.passing-pup .shadow{background:var(--deep);opacity:.22}
+
+@media(max-aspect-ratio:1/1){
+  /* Fixed portrait scale. Neither body changes size when its partner passes. */
+  .dog{--dog:min(21vw,18vh)}
+}
+@media(prefers-reduced-motion:reduce){
+  .dog>.tag,.runner>.player-pin{transition:none}
+}

@@ -9,6 +9,7 @@
   <link rel="preload" href="./assets/paw.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./trail.css">
+  <link rel="stylesheet" href="./motion.css">
 </head>
 <body>
   <main id="game" aria-label="线条小狗的日常">
@@ -26,8 +27,8 @@
           <span><span id="day"></span><strong id="clock"></strong></span>
         </button>
         <div class="wallet">
-          <button class="paper counter" data-do="dress" title="用爪爪币换装扮"><i data-icon="coin"></i><span id="coins"></span></button>
-          <button class="paper counter" data-do="diary" title="默契值"><i data-icon="heart"></i><span id="hearts"></span></button>
+          <button class="paper counter" data-do="dress" aria-label="爪爪币"><i data-icon="coin"></i><span id="coins"></span></button>
+          <button class="paper counter" data-do="diary" aria-label="默契值"><i data-icon="heart"></i><span id="hearts"></span></button>
         </div>
         <div class="tools">
           <button class="paper connect" data-do="room" aria-label="双人联机"><i data-icon="invite"></i><span>双人联机</span></button>
@@ -35,14 +36,13 @@
           <button class="paper circle" data-do="settings" aria-label="设置"><i data-icon="settings"></i></button>
         </div>
       </div>
-      <aside id="list" class="paper">
-        <button data-do="toggle" aria-expanded="true"><i data-icon="paw"></i><b>今日清单</b><span id="count"></span><i data-icon="down"></i></button>
+      <aside id="list" class="paper folded">
+        <button data-do="toggle" aria-expanded="false"><i data-icon="paw"></i><b>今日清单</b><span id="count"></span><i data-icon="down"></i></button>
         <div id="tasks"></div>
       </aside>
       <nav id="dock" class="paper" aria-label="小狗工具栏"></nav>
       <button class="paper trail-enter" data-do="adventure"><i data-icon="gamepad"></i>双人闯关</button>
-      <button class="paper circle helper" data-do="help" aria-label="玩法说明" title="玩法说明"><i data-icon="gamepad"></i></button>
-      <button class="paper circle emote" data-do="emotes" aria-label="发送表情" title="发送表情"><i data-icon="chat"></i></button>
+      <button class="paper circle emote" data-do="emotes" aria-label="发送表情"><i data-icon="chat"></i></button>
     </div>
     <div id="activity" hidden></div>
     <section id="trail" hidden aria-label="双人闯关"></section>
