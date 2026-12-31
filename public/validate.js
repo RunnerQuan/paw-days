@@ -1,5 +1,5 @@
 import { items, locations, menus, tasks, validPlot } from './game.js'
-import {levels,validTrail,goodRecord} from './trail.js'
+import {levels,levelIndex,validTrail,goodRecord} from './trail.js'
 
 const taskKeys = tasks.map(task => task[0])
 const accessories = Object.keys(items)
@@ -59,6 +59,7 @@ export function validState(s) {
   return record(s) && count(s.day) && s.day > 0 && count(s.seq) && count(s.coins) &&
     count(s.hearts) && count(s.letters) && count(s.catches) && flag(s.hugged) &&
     validTrail(s.trip) && (!s.trip||s.act===null) &&
+    (s.resumeLevel===undefined||(!s.trip&&levelIndex(s.resumeLevel))) &&
     entries(s.records,levels.length,goodRecord)&&s.records.length===levels.length &&
     count(s.harvest) && entries(s.plots, 3, validPlot) && s.plots.length === 3 &&
     scenes.includes(s.scene) && pair(s.players, validPlayer) &&

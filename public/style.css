@@ -162,6 +162,8 @@ dialog.map{width:min(41rem,94vw);padding:1.22rem}
 .switch-row button.on{background:#ffc871}
 .switch-row button:disabled,.choices button:disabled,.stove button:disabled{opacity:.52;box-shadow:none}
 .wardrobe{display:grid;grid-template-columns:40% auto;align-items:center;margin-top:.76rem}
+.wardrobe .option:disabled{padding-inline:.55rem;background:#f9ecd7;box-shadow:none}
+.wardrobe .option:disabled span{color:#944625;font-size:.88rem;white-space:nowrap}
 .model{padding:.6rem}
 .model>svg{width:100%;height:auto;overflow:visible}
 .bag-info{gap:.55rem;justify-content:center;flex-wrap:wrap;border-radius:1rem;padding:.7rem 1.2rem;background:#ffedce}
@@ -211,12 +213,14 @@ dialog.map{width:min(41rem,94vw);padding:1.22rem}
 .recipe{margin:1.15rem auto 1.45rem}
 .recipe>div{min-width:5.25rem;display:flex;align-items:center;justify-content:center;gap:.4rem;border:2px solid transparent;padding:.4rem .6rem;border-radius:1rem}
 .recipe .made{color:#407847}
+.recipe .current{background:#ffedbe;border-color:#dd9b42}
 .recipe .made .icon+.icon{width:1.1rem}
 .teams{align-items:stretch;gap:.92rem}
 .teams>div{width:50%;background:#f6e8cf;padding:1rem .8rem 1.2rem;border-radius:1.4rem;border:2px dashed #d7bb90}
 .tile{flex:1;min-width:0;flex-direction:column;padding:.51rem 0;gap:.18rem;font-size:.9rem}
 .tile .icon{width:2.25rem;height:2.25rem}
 .stove{display:grid;align-content:center;gap:.95rem;padding:.56rem .56rem 0}
+.stove button:disabled{opacity:1;background:#f9f5dd;border-color:#94b698;color:#71543a}
 .bar{background:#e4c297;border:2px solid #8c5d35;border-radius:.85rem;position:relative;height:1.44rem}
 .bar i,.bar b{position:absolute;top:0;bottom:0;transform:translateX(-50%);width:34.8%;background:#80c47b;border-inline:2px solid white}
 .bar b{border:0;width:.44rem;background:#563220;top:-.45rem;bottom:-.45rem;left:0;border-radius:1rem}
@@ -284,7 +288,7 @@ dialog.map{width:min(41rem,94vw);padding:1.22rem}
   .sheet.mini{padding:1.25rem .9rem 1.18rem}
   .sheet.mini h2{font-size:1.34rem}
   .field-controls{bottom:10%}
-  .field-controls button{min-width:10rem}
+  .field-controls button{min-width:10.8rem;padding-inline:.4rem;gap:0}
   #flying{width:3.4rem}
 }
 @media(max-height:520px) and (orientation:landscape){
@@ -350,6 +354,8 @@ dialog.map{width:min(41rem,94vw);padding:1.22rem}
   padding:.49rem 1.05rem;border-radius:2rem
 }
 .field-controls button:enabled{background:var(--player);opacity:1}
+.field-controls .catch:enabled:not(.ready){background:var(--paper);box-shadow:none}
+.field-controls .catch.ready:enabled{box-shadow:0 3px var(--edge),0 0 0 .32rem var(--paper)}
 @media(min-aspect-ratio:1001/1000){
   .teams .player-label{margin-bottom:.8rem}
 }

@@ -26,12 +26,35 @@ async function layout(phone){
     return {blocked:blocked.map(b=>b.getAttribute('aria-label')),
       visible:shells.every(el=>el.getBoundingClientRect().top>rect('.trail-meter').bottom),
       gap:rect('.trail-pads').top-Math.max(rect('.p0.runner').bottom,rect('.p1.runner').bottom),
-      right:innerWidth-rect('.trail-nav').right}
+      right:innerWidth-Math.max(...buttons.map(b=>b.getBoundingClientRect().right))}
   })
   assert.deepEqual(result.blocked,[])
   assert.ok(result.visible,'shells hidden by the score bar')
   assert.ok(result.gap>0,'controls overlap the players: '+JSON.stringify(result))
   return result
+}
+
+async function sharedPhone(){
+  const phone=await browser.newPage({...devices['iPhone 13'],deviceScaleFactor:1,viewport:{...landscape,height:270}})
+  phone.on('pageerror',e=>errors.push(e.message))
+  if(engine===chromium){
+    const cdp=await phone.context().newCDPSession(phone)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:0,right:47,top:0,bottom:21}})
+  }
+  await phone.goto('http://127.0.0.1:'+server.address().port+'/?trail=1')
+  let minimum=Infinity
+  for(let level=1;level<=8;level++){
+    if(level>1){
+      await phone.keyboard.press('Escape')
+      await phone.locator(`[data-do="tr:level:${level-1}"]`).click()
+    }
+    await phone.waitForSelector(`#trail[data-level="${level}"] [data-pad="1"]`)
+    const {gap,right}=await layout(phone)
+    minimum=Math.min(minimum,gap)
+    if(engine===chromium)assert.ok(right>=47,'level '+level+' controls outside the safe area')
+  }
+  console.log(engine.name(),'shared phone levels 1–8 minimum clearance',minimum.toFixed(1),'px')
+  await phone.close()
 }
 
 async function play(phoneHosts){
@@ -95,6 +118,7 @@ async function play(phoneHosts){
   await Promise.all([phone.close(),mac.close()])
 }
 try{
+  await sharedPhone()
   await play(false)
   await play(true)
   assert.deepEqual(errors,[])

@@ -88,13 +88,17 @@ try{
     for(const s of states)assert.equal(s.score,s.lit,label+' artwork')
     for(const s of states)for(const [k,v] of Object.entries(expected))assert.deepEqual(s[k],v,label+' '+k)
   }
-  // Both saves have run id 1. A guest must discard its pre-join shell artwork.
+  // Pausing to join rotates the guest from id 1 to 2. Restart the host
+  // once so its unstarted run also has id 2, but no shells.
+  await click(host,'tr:reset')
   await run(35,(n,i)=>i&&n===0?[...tap('KeyW'),...tap('ArrowUp')]:[])
   assert.equal(await guest.locator('.skip-shell.full').count(),1)
   await click(host,'room');await click(host,'create')
   await host.waitForFunction(()=>document.querySelector('.code'),null,{polling:20})
   const code=await host.locator('.code').textContent()
   await click(guest,'room')
+  await run(2)
+  assert.equal(await guest.locator('.skip-shell[fill*="shell-gold"]').count(),1)
   await guest.evaluate(code=>{
     document.querySelector('#join input').value=code
     document.querySelector('#join').requestSubmit()
@@ -125,9 +129,13 @@ try{
   await pair('shared finish',{phase:'won',score:6,falls:0})
   for(const p of pages){
     assert.equal(await p.locator('.finish-pair>svg:not(.icon)').count(),2)
-    await click(p,'cheer')
   }
-  await run(6)
+  await click(guest,'cheer')
+  await run(18)
+  for(const p of pages)assert.ok(await p.locator('.cheer1').isVisible()&&!await p.locator('.cheer0').isVisible())
+  await click(host,'cheer')
+  await run(12)
+  for(const p of pages)assert.equal(await p.locator('.finish-pair').getAttribute('data-cheers'),'3')
   const [after,isolated]=await saves()
   assert.equal(JSON.parse(after).coins,(JSON.parse(before)?.coins??120)+25)
   assert.equal(isolated,personal)
@@ -135,6 +143,28 @@ try{
   await run(28)
   await run(53,(n,i)=>n===0&&!i||n===35&&i?tap(i?'ArrowUp':'KeyW'):[])
   await pair('late jump must miss',{score:0,falls:1,keys:[true,false]})
+
+  // The guest's key-down arrives *after* the host has closed the room
+  // panel and resumed. It must not move P2, even for a single physics step.
+  await run(2,(n,i)=>!n&&i?[['ArrowRight',true]]:[],[[8],[3]])
+  await click(host,'room')
+  await run(1)
+  await click(host,'close')
+  await click(host,'tr:resume')
+  await run(22)
+  await pair('in-flight control retired at pause',{phase:'running',held:false})
+  for(const p of pages)assert.equal(await p.locator('.runner.p1').getAttribute('data-x'),'690')
+  await run(26,(n,i)=>i&&[0,3,11].includes(n)?[['ArrowRight',n===3]]:[])
+  assert.ok(+await host.locator('.runner.p1').getAttribute('data-x')>690)
+  await click(guest,'room')
+  await run(19)
+  await pair('guest opening a room pauses both screens',{phase:'paused',held:false})
+  await click(guest,'close')
+  await click(host,'tr:home')
+  await run(14)
+  await click(guest,'adventure')
+  await run(19)
+  await pair('guest returns from town to the same run',{phase:'paused',score:0,falls:1,held:false})
 
   async function interrupt(i){
     await pages[i].evaluate(()=>window.link.close(4000))

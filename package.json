@@ -8,6 +8,8 @@
     "dev": "node server.mjs",
     "test": "node --test",
     "check:latency": "node scripts/latency-check.mjs",
+    "check:input": "node scripts/input-check.mjs",
+    "check:town": "node scripts/town-feedback-check.mjs",
     "check:mixed": "node scripts/mixed-check.mjs",
     "check:browser": "node scripts/browser-check.mjs",
     "check:trail": "node scripts/trail-check.mjs",

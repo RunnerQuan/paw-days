@@ -53,6 +53,7 @@ export function panel(tab,s,status,player=0,detail=''){
       <div class="wardrobe"><div class="model">${dogSVG(player,'idle',wear)}<b>${icon('coin')}${s.coins}</b></div><div>${Object.keys({empty:1,...items}).map(k=>{
         const v=k==='empty'?'':k
         const [name,cost]=items[k]||['原来的样子',0],unlocked=s.owned.includes(v)||!v
+        if(!unlocked&&s.coins<cost)return btn('dress:'+v,`${name}<span>还差 ${cost-s.coins} 币</span>`,'option','disabled')
         return btn('dress:'+v,`${name}<span>${v===wear?icon('check'):unlocked?'戴上':icon('coin')+cost}</span>`,'option '+(v===wear?'worn':''))
       }).join('')}</div></div>`
       break
@@ -75,7 +76,7 @@ export function panel(tab,s,status,player=0,detail=''){
       content=title('diary','小狗日记')+`<div class="album">${tasks.map(([k,,,ic])=>s.photos.includes(k)?btn('photo:'+k,`<img src="${asset(k)}" alt="${photoLabel[k]}">`):btn('start:'+k,icon(ic)+'<span>'+taskName[k]+'</span>','locked')).join('')}</div>`+
         info(`照片 ${s.photos.length} 张 · 默契 ${s.hearts}`)+
         `<ul class="history">${entry({day:s.day,count:s.done.length,hugged:s.hugged})}${s.diary.map(entry).join('')}</ul>`+
-        (s.scene==='home'?row('sleep','结束今天'):row('scene:home','回家'))
+        (s.scene==='home'?row('sleep',guest?'查看今日小结':'结束今天'):row('scene:home','回家'))
       break
     }
     case 'photo':
@@ -83,7 +84,7 @@ export function panel(tab,s,status,player=0,detail=''){
       break
     case 'sleep':
       content=title('moon','今天的小事')+`<div class="napping">${[0,1].map(i=>dogSVG(i,'sleep',s.wear[i])).join('')}</div>`+
-        info(`完成 ${s.done.length} / 3`)+(guest?'':primary('start:sleep','晚安，明天见'))
+        info(`完成 ${s.done.length} / 3`)+(guest?info('等房主小白说晚安，就能一起进入明天。'):primary('start:sleep','晚安，明天见'))
       break
     case 'room':{
       content=title(offline?'gamepad':'invite',offline?'同屏双人':'双人联机')+`<div class="roles">${roles(s,status)}</div>`
@@ -119,18 +120,22 @@ export function activity(s,canPlay){
     const owner=step%2,serving=phase==='serve',active=serving?owner:1-owner
     return `<section class="frisbee">${close('quit')}<div class="paper flight-score">${icon('disc')}${steps(4,step)}</div>
       <div id="flying">${icon('disc')}</div>
-      <div class="field-controls">${[0,1].map(i=>pick(i,'disc',names[i]+' · '+(owner===i?'扔出':'接住'),'action p'+i,!canPlay(i)||i!==active)).join('')}</div></section>`
+      <div class="field-controls">${[0,1].map(i=>{
+        const catching=!serving&&i===active
+        const action=catching?'<span>等飞盘</span>':owner===i?'扔出':'接住'
+        return pick(i,'disc',names[i]+' · '+action,'action p'+i+(catching?' catch':''),!canPlay(i)||i!==active)
+      }).join('')}</div></section>`
   }
   let body
   if(type==='cook'){
     const heat=phase==='heat'
     body=title('pot',recipe(s)[0])+steps(3,step)+
-    `<div class="recipe">${recipe(s).slice(1).map((k,j)=>`<div class="${j<step?'made':''}">${icon(k)}${iconNames[k]}${j<step?icon('check'):''}</div>`).join('')}</div>
+    `<div class="recipe">${recipe(s).slice(1).map((k,j)=>`<div class="${j<step?'made':j===step?'current':''}">${icon(k)}${iconNames[k]}${j<step?icon('check'):''}</div>`).join('')}</div>
     <div class="teams"><div class="p0">${label(s,0)}
     ${choices(0,ingredients(s,step),heat||!canPlay(0))}</div>
     <div class="p1">${label(s,1)}
     <div class="stove"><div class="bar"><i style="left:${100*targetBand(step)}%"></i><b id="needle"></b></div>
-    ${pick(1,'heat','翻炒','action primary',!heat||!canPlay(1))}</div></div></div>`
+    ${pick(1,'heat',!heat?'等小白选食材':canPlay(1)?'翻炒':'等小鸡毛翻炒','action primary',!heat||!canPlay(1))}</div></div></div>`
   }else{
     const [seal,addr]=order(s.day,step)
     body=title('mail','小镇邮局')+steps(4,step)+

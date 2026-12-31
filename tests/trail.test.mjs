@@ -190,3 +190,31 @@ test('early double jump taps keep enough lift, while a held jump alone stays bel
   go(0,300);press(0,'jump',true);advance(1.2)
   assert.equal(a.stand,0)
 })
+
+test('a town visit preserves only the current page’s unfinished run and retires stale controls',()=>{
+  for(const level of [0,6,7]){
+    const {s,t,press,advance}=game(level)
+    const move={kind:'control',id:t.id,key:'r',on:true}
+    press(0,'r',true);advance(.18)
+    const before=t.duo.map(p=>[p.x,p.y]),time=t.time
+    command(s,0,{kind:'trail',id:t.id,value:'home'})
+    advance(2)
+    assert.equal(s.resumeLevel,level)
+    assert.equal(s.trip,null)
+    const saved=saveData(s)
+    assert.ok(!('resumeLevel' in saved))
+    const reloaded=makeGame(saved)
+    command(reloaded,0,{kind:'adventure',level})
+    assert.equal(reloaded.trip.time,0)
+    command(s,1,{kind:'adventure',level})
+    advance(1)
+    assert.equal(s.trip.phase,'paused')
+    assert.equal(s.trip.time,time)
+    assert.deepEqual(s.trip.duo.map(p=>[p.x,p.y]),before)
+    command(s,0,{kind:'trail',id:s.trip.id,value:'resume'})
+    command(s,1,move)
+    assert.ok(s.trip.duo.every(p=>!p.held.r))
+    command(s,1,{...move,id:s.trip.id})
+    assert.ok(s.trip.duo[1].held.r)
+  }
+})

@@ -81,6 +81,7 @@ export function validTrail(t){
   if(levels[t.level].mode==='rally'?!validRally(t.rally):t.rally!=null)return false
   if(levels[t.level].mode==='skip'?!validSkip(t.skip):t.skip!=null)return false
   if(t.skip&&(t.skip.score===6)!==t.latched)return false
+  if(t.cheers!==undefined&&(t.phase!=='won'||![1,2,3].includes(t.cheers)))return false
   const numbers=['time','sub','falls','advance','drive','flight','wait','reward','stars','hearts']
   return numbers.every(k=>Number.isFinite(t[k])&&t[k]>=0&&t[k]<1e8)
     && ['started','lit','latched','boosted','broken','bonus','linked'].every(k=>bool(t[k]))
@@ -318,19 +319,44 @@ export function tickTrail(t,dt){
   t.sub+=Math.min(dt,.25)
   while(t.sub>=STEP&&t.phase==='running'){t.sub-=STEP;physics(t,STEP)}
 }
+// Only the host keeps the suspended physics. The town sends a level number.
+const suspended=new WeakMap()
+export function enterTrail(s,level){
+  const parked=suspended.get(s)
+  suspended.delete(s)
+  delete s.resumeLevel
+  s.trip=parked?.level===level?parked:createTrail(level,++s.seq)
+}
 export function trailCommand(s,i,m){
   const t=s.trip
   if(!t||m.id!==t.id)return
   if(m.kind==='control')return driveTrail(t,i,m)
   if(m.kind!=='trail')return
   switch(m.value){
+    case 'cheer':
+      if(t.phase==='won')t.cheers=(t.cheers||0)|(1<<i)
+      break
     case 'pause':
-      if(t.phase==='running'){t.phase='paused';releaseTrail(t)}
+      if(t.phase==='running'){
+        // Retire controls still in flight, even if we resume before they arrive.
+        t.id=++s.seq
+        t.phase='paused'
+        releaseTrail(t)
+      }
       break
     case 'resume':
       if(t.phase==='paused')t.phase='running'
       break
-    case 'home':s.trip=null;break
+    case 'home':
+      if(t.started&&t.phase!=='won'){
+        releaseTrail(t)
+        t.id=++s.seq
+        t.phase='paused'
+        suspended.set(s,t)
+        s.resumeLevel=t.level
+      }
+      s.trip=null
+      break
     case 'reset':s.trip=createTrail(t.level,++s.seq);break
     case 'next':
       if(t.phase==='won'&&levelIndex(t.level+1))s.trip=createTrail(t.level+1,++s.seq)

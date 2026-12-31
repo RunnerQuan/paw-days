@@ -76,7 +76,7 @@
 .pad-down span,.pad-l span,.pad-r span{display:none}
 .pad-jump,.pad-use{margin-left:.27rem}
 .pad-jump .touch-icon,.pad-use .touch-icon{background:var(--player);box-shadow:inset 0 2px #ffffff90,inset 0 -3px #7b463c2e,0 2.5px var(--edge)}
-.pad-btn.pressed .touch-icon,.pad-btn:active .touch-icon{transform:translateY(.18rem);box-shadow:inset 0 3px #ba623e32,0 0 0 .2rem #f9c84599;background:#ffdb83}
+.pad-btn.pressed .touch-icon,.pad-btn:active:not(.pad-l,.pad-r) .touch-icon{transform:translateY(.18rem);box-shadow:inset 0 3px #ba623e32,0 0 0 .2rem #f9c84599;background:#ffdb83}
 .pad-use.cool .touch-icon{filter:saturate(.28);opacity:.68}
 .paired .trail-pads{justify-content:center}
 
@@ -112,6 +112,12 @@
 .finish-pair>svg:first-child{transform:rotate(5deg);margin-right:-.98rem}
 .finish-pair>svg:nth-child(2){transform:rotate(-5deg);margin-left:-.98rem}
 .finish-pair .icon{position:absolute;width:2.35rem;height:2.35rem;top:46%;animation:finish-heart .68s .55s backwards}
+.finish-pair :is(.cheer0,.cheer1){display:none;top:3%;width:20%;height:28%;animation-delay:0s}
+.finish-pair .cheer0{left:-3%;rotate:-20deg}
+.finish-pair .cheer1{right:-3%;rotate:20deg}
+.finish-pair[data-cheers="1"] .cheer0,.finish-pair[data-cheers="2"] .cheer1,
+.finish-pair[data-cheers="3"] :is(.cheer0,.cheer1){display:block}
+.finish-pair[data-cheers="3"] .icon:not(.cheer0,.cheer1){scale:1.22;transition:scale .32s ease-out}
 @keyframes finish-heart{from{opacity:0;transform:translateY(.95rem) scale(.35)}60%{transform:scale(1.18)}}
 .finished-card .stars{gap:.62rem}
 .finished-card .stars .icon{width:3.55rem;height:3.55rem;filter:drop-shadow(0 .2rem #ca8f38)}
@@ -306,7 +312,7 @@
   .touch-icon .icon{width:1.47rem;height:1.47rem}
   .pad-set .pad-jump,.pad-set .pad-use{background:var(--player);box-shadow:inset 0 -4px #6338191c,0 3px var(--edge)}
   .pad-set .cool{filter:saturate(.42)}
-  .pad-set :is(.pressed,.pad-btn:active){transform:translateY(3px);background:#ffe27e;box-shadow:inset 0 2px #b66e2a2b,0 0 0 .2rem #fff2a7}
+  .pad-set :is(.pressed,.pad-btn:active:not(.pad-l,.pad-r)){transform:translateY(3px);background:#ffe27e;box-shadow:inset 0 2px #b66e2a2b,0 0 0 .2rem #fff2a7}
   #trail.paired .course{bottom:29%}
   #trail.paired .sky{height:72%}
   #trail.paired .trail-pads{bottom:4.75%}
@@ -330,7 +336,7 @@
   .pad-set .pad-l span,.pad-set .pad-r span{display:none}
   .pad-set .pad-jump,.pad-set .pad-use{background:var(--player);box-shadow:inset 0 -3px #79442a29,0 2px var(--edge)}
   .pad-set .cool{filter:saturate(.42)}
-  .pad-set :is(.pressed,.pad-btn:active){transform:translateY(2px);background:#ffe27e;box-shadow:inset 0 2px #b66e2a2b,0 0 0 .2rem #fff2a7}
+  .pad-set :is(.pressed,.pad-btn:active:not(.pad-l,.pad-r)){transform:translateY(2px);background:#ffe27e;box-shadow:inset 0 2px #b66e2a2b,0 0 0 .2rem #fff2a7}
   .paired .pad-set .pad-btn{min-width:min(14vw,5.8rem)}
   .paired .pad-set{gap:.72rem}
 }
@@ -345,6 +351,15 @@
 
 .touch-icon .icon{width:1.38rem;height:1.38rem}
 @media(pointer:fine) and (min-aspect-ratio:1/1),(pointer:fine) and (max-height:639px){.trail-pads .pad-set .pad-btn span{display:none}}
+@media(pointer:fine) and (min-aspect-ratio:1/1){
+  .pad-btn{position:relative}
+  .p0 .pad-btn:after,.p1 .pad-use:after{
+    content:attr(aria-keyshortcuts);position:absolute;top:-.12rem;left:-.25rem;
+    font:bold .8rem/1.33 system-ui,sans-serif;color:#fff9df;background:var(--edge);
+    min-width:1.08rem;border-radius:.36rem;pointer-events:none
+  }
+  .p1 .pad-use:after{content:'↵'}
+}
 @media(pointer:coarse),(max-aspect-ratio:1/1) and (min-height:640px){.pad-set .pad-btn .touch-icon{background:none;box-shadow:none;border:0;min-width:0;height:auto;padding:0}}
 
 /* Level selection and run results */
@@ -358,7 +373,14 @@
 .adventure-card .stages{grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:.6rem}
 .stages button{min-width:0}
 .adventure-card .stages b{font-size:.92rem;text-wrap:balance}
-.best-time{color:#86542f;font-size:.92rem}
+.player-pin.missed:before{
+  content:'';position:absolute;right:-.8em;top:-.5em;width:.78em;height:.78em;
+  border:.13em solid var(--ink);border-radius:15% 65% 60% 65%;background:#7bd9ff;
+  box-shadow:inset .16em .1em #fff;transform:rotate(45deg)
+}
+.best-time{display:flex;justify-content:center;gap:1em;color:#86542f;font-size:.92rem;flex-wrap:wrap}
+.best-time span{display:flex;align-items:center;gap:.26em}
+.best-time svg{width:1.3em;height:1.3em}
 .adventure-card .prize{flex-wrap:wrap}
 @media(max-width:525px) and (max-aspect-ratio:1/1){
   .trail-name .icon:first-child{display:none}
@@ -386,15 +408,15 @@
   .adventure-card .stages .icon{width:1rem;height:1rem}
 }
 
-/* The arcade floor leaves 18.8% below the paws. Move the whole course,
-   including the foreground rope, only when the touch bar needs more room. */
+/* The lowest floor leaves 18.8% below the paws. Lift the whole course
+   together so the touch bar clears both players, even beside a notch. */
 @media(pointer:coarse) and (orientation:landscape) and (max-height:465px){
-  #trail.paired .trail-tools{right:max(.82rem,env(safe-area-inset-right))}
-  #trail.paired:has(.run-score) .course{
+  .trail-tools,#trail:not(.paired) .trail-pads{right:max(.82rem,env(safe-area-inset-right))}
+  .course{
     --lift:max(0px,calc(max(.46rem,env(safe-area-inset-bottom)) + max(37px,10.5dvh) + 17px - 18.5dvh));
     top:calc(-1 * var(--lift))
   }
   /* Keep the six shells below the score bar in the 660-unit SVG. */
-  #trail.paired .seaside>g:has(.skip-shell){translate:0 calc(2 * var(--lift) + max(0px,300px - 100dvh))}
-  #trail.paired:has(.run-score) .course:after{content:'';position:absolute;inset:100% 0 auto;height:var(--lift);background:#ae6b42}
+  .seaside>g:has(.skip-shell){translate:0 calc(2 * var(--lift) + max(0px,300px - 100dvh))}
+  .course:after{content:'';position:absolute;inset:100% 0 auto;height:var(--lift);background:#ae6b42}
 }

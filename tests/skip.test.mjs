@@ -26,12 +26,14 @@ test('jump rope needs two players in the air at the same time, holding keys neve
   input(0,'jump',true)
   frames(80)
   assert.deepEqual(t.keys,[true,false])
+  assert.equal(t.skip.last,1)
   assert.equal(t.skip.score,0)
   assert.equal(t.falls,1)
   frames(180)
   input(1,'jump',true)
   frames(70)
   assert.deepEqual(t.keys,[true,true])
+  assert.equal(t.skip.last,2)
   assert.equal(t.skip.score,0)
   frames(700)
   assert.ok(!unlocked(t))
@@ -61,6 +63,9 @@ test('one miss costs one streak, keeps collected shells, and never bumps either 
 })
 test('six shared beats accelerate, release both players and award the eighth record once',()=>{
   const {s,t,both,input,frames}=play()
+  const cheer=i=>command(s,i,{kind:'trail',id:t.id,value:'cheer'})
+  cheer(0)
+  assert.equal(t.cheers,undefined)
   let n=0
   for(const frame of [0,248,454,644,814,965]){
     frames(frame-n)
@@ -80,6 +85,13 @@ test('six shared beats accelerate, release both players and award the eighth rec
   frames(75)
   assert.equal(t.phase,'won')
   assert.equal(t.stars,3)
+  const before=structuredClone(saveData(s))
+  cheer(1);cheer(1)
+  assert.equal(t.cheers,2)
+  cheer(0)
+  assert.equal(t.cheers,3)
+  assert.ok(validState(s))
+  assert.deepEqual(saveData(s),before)
   assert.equal(s.coins,145)
   frames(240)
   assert.equal(s.coins,145)
@@ -92,7 +104,7 @@ test('old six-stage saves keep scores, malformed or mismatched rope states are r
   assert.deepEqual(game.records.slice(6),[{stars:0,time:0},{stars:0,time:0}])
   assert.equal(game.coins,901)
   const {s,t}=play()
-  for(const patch of [{phase:1},{phase:NaN},{score:7},{score:-1},{score:3.2},{streak:1},{streak:-1}]){
+  for(const patch of [{phase:1},{phase:NaN},{score:7},{score:-1},{score:3.2},{streak:1},{streak:-1},{last:4},{last:-1},{last:1.5}]){
     assert.ok(!validSkip({...makeSkip(),...patch}))
   }
   t.skip=null

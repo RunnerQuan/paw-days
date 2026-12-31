@@ -1,4 +1,4 @@
-import {levels,levelIndex,emptyRecords,goodRecord,createTrail,tickTrail,trailCommand} from './trail.js'
+import {levels,levelIndex,emptyRecords,goodRecord,enterTrail,tickTrail,trailCommand} from './trail.js'
 // All locations use the same percent-based floor. Only the host advances the simulation.
 export const spots = {
   home: [['cook',21,21,'pot','做饭'],['sleep',69,25,'moon','休息'],['map',85,23,'map','出门']],
@@ -61,7 +61,7 @@ export function makeGame(data={}) {
   return s
 }
 export function saveData(s) {
-  const {players,act,event,seq,trip,...rest}=s
+  const {players,act,event,seq,trip,resumeLevel,...rest}=s
   return {v:1,...rest}
 }
 export function stopPlayer(p) {
@@ -112,6 +112,7 @@ export function ingredients(s,step) {
 export function gauge(t) {return 1-Math.abs(t%2-1)}
 export function targetBand(step) {return [.49,.66,.37][step]}
 export function flightTime(step) {return 2.2-.16*step}
+export const catchWindow={start:.72,end:1.18}
 function finish(s) {
   const a=s.act, [, , , ,coins,hearts]=tasks.find(t=>t[0]===a.type)
   const first=!s.done.includes(a.type)
@@ -181,7 +182,7 @@ function gameAction(s,i,m) {
       a.t=0
       event(s,'throw')
     }else if(a.phase==='fly'&&i!==a.step%2){
-      if(a.t/flightTime(a.step)<.72)return event(s,'miss')
+      if(a.t/flightTime(a.step)<catchWindow.start)return event(s,'miss')
       a.step++
       if(a.step===4)return finish(s)
       a.phase='serve'
@@ -199,7 +200,7 @@ export function command(s,i,m) {
   if(s.act)return gameAction(s,i,m)
   switch(m.kind){
     case 'adventure':
-      if(levelIndex(m.level)){stop(s);s.trip=createTrail(m.level,++s.seq)}
+      if(levelIndex(m.level)){stop(s);enterTrail(s,m.level)}
       break
     case 'dir':
       if([m.x,m.y].every(n=>[-1,0,1].includes(n))){
@@ -313,7 +314,7 @@ export function tick(s,dt) {
     a.step++
     if(a.step===4)return finish(s)
     a.phase='sort';a.ready=[false,false];a.t=0
-  }else if(a.phase==='fly'&&a.t>flightTime(a.step)*1.18){
+  }else if(a.phase==='fly'&&a.t>flightTime(a.step)*catchWindow.end){
     a.phase='serve'
     a.t=0
     event(s,'miss')

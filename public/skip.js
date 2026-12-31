@@ -8,7 +8,8 @@ export function makeSkip(){
 export function validSkip(r){
   return !!r&&Number.isFinite(r.phase)&&r.phase>=0&&r.phase<1&&
     Number.isInteger(r.score)&&r.score>=0&&r.score<=beats.length&&
-    Number.isInteger(r.streak)&&r.streak>=0&&r.streak<=r.score
+    Number.isInteger(r.streak)&&r.streak>=0&&r.streak<=r.score&&
+    (r.last===undefined||(Number.isInteger(r.last)&&r.last>=0&&r.last<=3))
 }
 export function stepSkip(t,dt){
   const r=t.skip
@@ -26,6 +27,8 @@ export function stepSkip(t,dt){
   r.phase=(before+dt/beats[r.score])%1
   if(before>=.5||r.phase<.5)return
   const clear=t.duo.map(p=>p.y<=deck-11)
+  // The gate uses lifetime contributions. Pins report only this sweep.
+  r.last=Number(clear[0])+2*Number(clear[1])
   clear.forEach((ok,i)=>{if(ok)t.keys[i]=true})
   if(clear.every(Boolean)){
     r.score++
@@ -100,6 +103,7 @@ export function skipArt(){
         <circle cx="84" cy="8" r="2.2" stroke="none" fill="#ac6d41"/>
       </g>`)}
     <ellipse class="rope-shadow" cx="543" cy="534" rx="328" ry="5" stroke="none" fill="#7b432f" opacity=".25"/>
+    <path class="rope-glow" d="M222 540H864" stroke="#fffbd0" stroke-width="7" opacity="0"/>
     ${crab(99,1,'#ff9569','#ff6f5a')}
     ${crab(987,-1,'#76dacb','#45c6b9')}
     <g class="skip-line" fill="none" stroke-width="11" stroke="#723c2b">
@@ -124,7 +128,8 @@ export function drawSkip(t,stage,sound,lag=0){
     front.append(back.cloneNode(true))
     stage.after(front)
     v={back,front,lines:[back,front].map(el=>[...el.querySelectorAll('path')]),
-      shadow:stage.querySelector('.rope-shadow'),shells:stage.querySelectorAll('.skip-shell'),score:r.score,falls:t.falls}
+      shadow:stage.querySelector('.rope-shadow'),glow:stage.querySelector('.rope-glow'),
+      shells:stage.querySelectorAll('.skip-shell'),score:r.score,falls:t.falls}
     v.shells.forEach((el,i)=>{if(i<r.score)el.setAttribute('fill','url(#shell-gold)')})
     cache.set(stage,v)
   }
@@ -155,5 +160,9 @@ export function drawSkip(t,stage,sound,lag=0){
   for(const path of paths)path.setAttribute('d',d)
   paths[2].setAttribute('stroke-dashoffset',(-phase*80).toFixed(1))
   v.shadow.setAttribute('opacity',(depth*.28).toFixed(2))
+  // Give the same lead time at every speed, including the final 1.26 s beat.
+  const left=t.started&&!t.latched?(.5-phase)*beats[r.score]:0
+  const light=Math.max(0,1-Math.abs(left-.22)/.22)
+  v.glow.setAttribute('opacity',light.toFixed(2))
   if(t.latched)v.back.setAttribute('opacity',Math.max(0,1-(phase-.5)*2.2))
 }

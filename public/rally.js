@@ -188,7 +188,7 @@ export function rallyArt(){
     </defs>
     ${stars.map(brick).join('')}
     <g class="rally-flight">
-      <ellipse class="rally-shadow" cy="535" rx="22" ry="4.4" fill="#5f3925" stroke="none" opacity=".34"/>
+      <ellipse class="rally-shadow" cy="535" rx="24" ry="5" fill="#5f3925" stroke="#fff6ae" stroke-width="3" opacity=".34"/>
       <g class="rally-ball" transform="translate(426 287)">
         <circle r="51" fill="url(#rally-light)" stroke="none"/>
         <g class="rally-stream" fill="#fff9d8" stroke="none" opacity=".83">
@@ -250,7 +250,10 @@ export function drawRally(t,stage,sound,lag=0){
   const scale=clamp(1-(r.delay-lag)/.32,.02,1)
   v.ball.classList.toggle('rally-hot',r.relay)
   v.ball.setAttribute('transform',`translate(${x} ${y}) scale(${scale})`)
-  v.shadow.setAttribute('transform',`translate(${x} 0) scale(${scale*(.4+r.y/700)} 1)`)
+  // Keep the shadow directly under the ball and brighten it on descent.
+  const falling=r.vy+gravity*flight>0?clamp((y-205)/230,0,1):0
+  v.shadow.setAttribute('transform',`translate(${x} 0) scale(${scale*(.4+y/700+.58*falling)} 1)`)
+  v.shadow.setAttribute('opacity',(.34+.52*falling).toFixed(2))
   v.turn.setAttribute('transform',`rotate(${Math.round((t.time+lag)*169)%360})`)
   const angle=Math.round(Math.atan2(r.vy,r.vx)*180/Math.PI)
   const length=Math.min(1.34,Math.hypot(r.vx,r.vy)/412)*(r.relay?1.25:1)

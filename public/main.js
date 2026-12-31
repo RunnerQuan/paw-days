@@ -1,4 +1,4 @@
-import {clock,command,flightTime,gauge,locations,makeGame,names,saveData,spots,stopPlayer,tick,week,clamp} from './game.js'
+import {clock,command,catchWindow,flightTime,gauge,locations,makeGame,names,saveData,spots,stopPlayer,tick,week,clamp} from './game.js'
 import {checklist,activity,panel,btn} from './views.js'
 import {icon} from './icons.js'
 import {paintDog} from './dogs.js'
@@ -24,7 +24,7 @@ let status={role:'local',peer:false},lastEvent=0,latest=0,lastSend=0,lastFrame=p
 let bg='',hudKey='',actKey='',panelKey='',listOpen=false,justJoined=false,lastPacket=''
 let pointerMode=false
 const down=new Set(),directions=['','']
-const trail=$('#trail'),view=createView(trail),held=new Map()
+const trail=$('#trail'),view=createView(trail),held=new Map(),slides=new Map()
 let seenTrip='',savedWin='',stageId=0
 const self=()=>status.role==='guest'?1:0
 const canPlay=i=>status.role==='guest'?i===1&&status.peer:(!status.peer||i===0)
@@ -53,6 +53,12 @@ function playInput(i,m){
     if(m.kind==='sync'){lastPacket='';return}
   }
   command(s,i,m)
+  // A background tab may not get another frame before the OS freezes it.
+  if(status.peer&&m.kind==='trail'&&m.value==='pause'&&s.trip?.phase==='paused'){
+    lastSend=performance.now()
+    coop.sendState(hostPlay.snapshot(s,lastSend))
+    lastPacket=JSON.stringify(s)
+  }
 }
 const coop=new Coop({
   onStatus(next){
@@ -106,6 +112,7 @@ function closeActivity(){
   send(actMessage('quit'),self())
 }
 function clearKeys(keepTrip=null){
+  for(const [source,v] of slides)if(v.id!==keepTrip)slides.delete(source)
   for(const [source,binding] of [...held]){
     if(binding.id!==keepTrip)release(source)
   }
@@ -115,11 +122,16 @@ function clearKeys(keepTrip=null){
     directions[i]=''
   }
 }
+function pauseRun(){
+  const t=s.trip
+  if(t?.started&&t.phase==='running')send({kind:'trail',id:t.id,value:'pause'},self())
+}
 function dismiss(){
   tab=''
   detail=''
   popup.close()
-  if(prevFocus?.isConnected)prevFocus.focus({preventScroll:true})
+  const focus=s.trip?.phase==='paused'?trail.querySelector('.trail-mask .primary'):prevFocus
+  if(focus?.isConnected)focus.focus({preventScroll:true})
   prevFocus=null
 }
 async function invite(el,code){
@@ -164,13 +176,19 @@ function refreshPanel(){
   popup.className=tab==='emotes'?'emote-sheet':tab
   panelKey=panelSignature()
   popup.innerHTML=panel(tab,s,status,selected,detail)
+  const join=$('#join input')
+  if(join&&detail){
+    join.value=detail
+    if(status.reason)join.focus({preventScroll:true})
+  }
   if($('#share'))invite($('#share'),status.code)
-  if(focus)Array.from(popup.querySelectorAll('button')).find(b=>b.dataset.do===focus)?.focus({preventScroll:true})
+  if(focus&&!(join&&status.reason))Array.from(popup.querySelectorAll('button')).find(b=>b.dataset.do===focus)?.focus({preventScroll:true})
 }
 function panelSignature(){return [s.day,s.coins,s.hearts,s.wear,s.bag,s.letters,s.scene,s.done,s.hugged,s.photos,selected,status.peer,s.harvest,JSON.stringify(s.plots)].join(':')}
 function show(which,data=''){
   if(s.act)return
   clearKeys()
+  if(which==='room')pauseRun()
   if(!tab)prevFocus=document.activeElement
   tab=which;detail=data
   $('#notice').classList.remove('show')
@@ -189,7 +207,11 @@ function doAction(code){
     case 'close':return dismiss()
     case 'cheer':{
       const pair=trail.querySelector('.finish-pair')
-      if(!pair||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+      if(!pair||s.trip?.phase!=='won')return
+      const cheer={kind:'trail',value:'cheer',id:s.trip.id}
+      if(!(s.trip.cheers&(1<<self())))send(cheer,self())
+      if(!status.peer&&status.role!=='guest')send(cheer,1)
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
       const heart=pair.querySelector('.icon')
       heart.getAnimations().forEach(a=>a.cancel())
       heart.animate([{transform:'scale(1)'},{transform:'scale(1.32) rotate(-8deg)'},{transform:'scale(1)'}],{duration:420,easing:'ease-out'})
@@ -201,7 +223,7 @@ function doAction(code){
     case 'adventure':
       if(tab)dismiss()
       clearKeys()
-      send({kind:'adventure',level:levelIndex(+val)?+val:stageId},self())
+      send({kind:'adventure',level:levelIndex(+val)?+val:s.resumeLevel??stageId},self())
       break
     case 'tr':
       if(!s.trip)return
@@ -273,10 +295,18 @@ game.addEventListener('click',e=>{
   send({kind:'walk',x,y:mobile.matches&&s.scene==='home'?54+(y-54)/.84:y})
   if(y>=49)effect('ripple',x,Math.min(89,y),icon('paw'),670)
 })
+popup.addEventListener('paste',e=>{
+  if(!e.target.matches('#join input'))return
+  const code=e.clipboardData?.getData('text/plain').replace(/\s/g,'').toUpperCase()
+  if(!code||code.length!==6)return
+  e.preventDefault()
+  e.target.value=code
+})
 popup.addEventListener('submit',e=>{
   e.preventDefault()
-  const value=popup.querySelector('input').value
-  coop.join(value)
+  // Keep the draft through the connecting screen, never across rooms.
+  detail=popup.querySelector('input').value
+  coop.join(detail)
 })
 popup.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
 popup.addEventListener('click',e=>{
@@ -322,8 +352,25 @@ trail.addEventListener('pointerdown',e=>{
   b.setPointerCapture(e.pointerId)
   const [i,key]=b.dataset.hold.split(':')
   press(e.pointerId,+i,key)
+  const binding=held.get(e.pointerId)
+  if(e.pointerType==='touch'&&binding&&(key==='l'||key==='r'))slides.set(e.pointerId,binding)
 })
-for(const ev of ['lostpointercapture','pointerup','pointercancel'])trail.addEventListener(ev,e=>release(e.pointerId))
+// Capture stays with the original button. Only a horizontal thumb may
+// change lanes, and sliding off the pad must not fire an action or take over P2.
+trail.addEventListener('pointermove',e=>{
+  const v=slides.get(e.pointerId)
+  if(!v||v.id!==s.trip?.id)return
+  const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-hold]')
+  const [i,key]=target?.dataset.hold.split(':')||[]
+  const next=Number(i)===v.i&&(key==='l'||key==='r')?key:undefined
+  if(held.get(e.pointerId)?.key===next)return
+  release(e.pointerId)
+  if(next)press(e.pointerId,v.i,next)
+})
+for(const ev of ['lostpointercapture','pointerup','pointercancel'])trail.addEventListener(ev,e=>{
+  slides.delete(e.pointerId)
+  release(e.pointerId)
+})
 trail.addEventListener('contextmenu',e=>e.preventDefault())
 function trailKey(e){
   const code=e.code==='NumpadEnter'?'Enter':e.code
@@ -389,6 +436,7 @@ window.addEventListener('blur',clearKeys)
 window.addEventListener('pagehide',save)
 compact.addEventListener('change',()=>{if(compact.matches)listOpen=false})
 mobile.addEventListener('change',()=>{
+  slides.clear()
   for(const source of [...held.keys()])if(typeof source==='number')release(source)
   bg='';invalidate()
 })
@@ -440,9 +488,10 @@ function receiveEvent(){
   }
 }
 function drawHud(){
-  const signature=[s.scene,s.day,s.done,s.coins,s.hearts,settings.music,listOpen,status.code,status.peer,status.connected].join(':')
+  const signature=[s.scene,s.day,s.done,s.coins,s.hearts,settings.music,listOpen,status.code,status.peer,status.connected,s.resumeLevel].join(':')
   if(hudKey===signature)return
   hudKey=signature
+  $('.trail-enter span').textContent=levelIndex(s.resumeLevel)?`回到第 ${s.resumeLevel+1} 关`:'双人闯关'
   $('#weather').innerHTML=icon(clock(s)>='18:00'?'moon':'sun')
   $('#clock').textContent=clock(s)
   $('#day').textContent=`第 ${s.day} 天 · 周${week[(s.day-1)%7]}`
@@ -507,7 +556,16 @@ function drawActivity(){
   }
   if(phase==='heat')$('#needle').style.left=gauge(a.t+displayMoment())*100+'%'
   if(phase==='serve'||phase==='fly'){
-    const progress=phase==='serve'?0:Math.min(1,(a.t+displayMoment())/flightTime(a.step))
+    const elapsed=phase==='serve'?0:(a.t+displayMoment())/flightTime(a.step)
+    const progress=Math.min(1,elapsed)
+    if(phase==='fly'){
+      const receiver=$('.field-controls .catch')
+      const ready=elapsed>=catchWindow.start&&elapsed<=catchWindow.end
+      if(receiver.classList.contains('ready')!==ready){
+        receiver.classList.toggle('ready',ready)
+        receiver.querySelector('span').textContent=ready?'现在接！':'等飞盘'
+      }
+    }
     const f=$('#flying')
     f.style.left=(a.step%2?69-38*progress:31+38*progress)+'%'
     f.style.top=(68-24*4*progress*(1-progress))+'%'
@@ -580,7 +638,7 @@ function frame(time){
   receiveEvent()
   requestAnimationFrame(frame)
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();clearKeys()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearKeys();pauseRun();save()}})
 setInterval(()=>{
   if(document.hidden&&status.role==='host'&&status.peer)update(performance.now())
   save()

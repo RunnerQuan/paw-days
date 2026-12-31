@@ -11,7 +11,7 @@ import {sound,settings} from './audio.js'
 
 const n2=n=>String(Math.floor(n)).padStart(2,'0')
 const reading=n=>n2(n/60)+':'+n2(n%60)
-const record=(n)=>n.toFixed(1)+' 秒'
+const record=n=>n.toFixed(2)+' 秒'
 const art={
   pause:'<rect x="11" y="8" width="9" height="32" rx="4" fill="#ffae61"/><rect x="28" y="8" width="9" height="32" rx="4" fill="#ffae61"/>',
   retry:'<path d="M10 23a15 15 0 1 1 3 12M4 15l5 10 11-4" fill="none" stroke-width="5"/>',
@@ -69,6 +69,7 @@ const again=()=>btn('tr:reset',symbol('retry')+'重新挑战','action')
 const town=()=>btn('tr:home',icon('home')+'回小镇','action')
 function takeBreak(t,s,status){
   const best=s.records[t.level].time
+  const total=s.records.reduce((sum,r)=>sum+r.stars,0)
   return `<div class="paper adventure-card">
     <div class="trail-heading"><h2>${symbol('flag')}双人闯关</h2>
      ${btn('sound',icon(settings.music?'music':'mute'),'mini-tr','aria-label="切换音乐"')}
@@ -76,13 +77,19 @@ function takeBreak(t,s,status){
      ${document.fullscreenEnabled?btn('full',document.fullscreenElement?'退出全屏':'全屏','mini-tr'):''}
     </div>
     <div class="stages" style="--columns:${Math.min(4,Math.ceil(levels.length/2))}">${levels.map((v,i)=>btn('tr:level:'+i,`<span>${n2(i+1)}</span>${starbar(s.records[i].stars)}<b>${v.name}</b>`,t.level===i?'current':'',t.level===i?'aria-current="true"':'')).join('')}</div>
-    ${best?`<div class="best-time">最快 ${record(best)}</div>`:''}
+    <div class="best-time">
+      <span>${icon('star')}${total} / ${levels.length*3}</span>
+      <span>本关目标 ${levels[t.level].par} 秒</span>
+      ${best?`<span>最快 ${record(best)}</span>`:''}
+    </div>
     ${t.hook?'':`<div class="restart-one">${names.map((n,i)=>status.peer&&i!==Number(status.role==='guest')?'':btn('tr:return:'+i,n+'回起点','mini-tr')).join('')}</div>`}
     <div class="trail-choices">${town()}${again()}${btn('tr:resume','继续玩'+icon('arrow'),'action primary')}</div>
   </div>`
 }
 function result(t,s){
   const l=levels[t.level],last=t.level===levels.length-1
+  const best=s.records[t.level].time
+  const pace=t.time<=l.par?`目标 ${l.par} 秒`:`超时 ${record(t.time-l.par)}`
   const contest=contests[l.mode]||{name:'爪印',max:2}
   const stats=[contest.name+' '+score(t)+' / '+contest.max,(l.keys.length?'跌落 ':'失误 ')+t.falls+' 次','用时 '+record(t.time)]
   return `<div class="paper adventure-card finished-card">
@@ -90,11 +97,11 @@ function result(t,s){
       ${starbar(t.stars)}
       <button class="finish-pair" data-do="cheer" aria-label="和小狗一起庆祝">
         ${dogSVG(0,'happy',s.wear[0])}${dogSVG(1,'happy',s.wear[1])}
-        ${icon('heart')}
+        ${icon('heart')}${icon('heart','cheer0')}${icon('heart','cheer1')}
       </button>
     </div>
     <h2>${l.name} · 过关啦！</h2>
-    <div class="finished-time">最快 ${record(s.records[t.level].time)}</div>
+    <div class="finished-time">${best===t.time?'本关最佳':'最快 '+record(best)} · ${pace}</div>
     <div class="criteria">
     ${stats.map((v,i)=>`<div>${icon('star',(!i||(i===1?!t.falls:t.time<=l.par))?'won-star':'dim')}${v}</div>`).join('')}
     </div>
@@ -268,6 +275,13 @@ export function createView(root){
       cover.innerHTML=cover.hidden?'':t.phase==='paused'?takeBreak(t,s,status):result(t,s)
       if(!cover.hidden)cover.querySelector('.primary')?.focus({preventScroll:true})
     }
+    if(t.cheers){
+      const pair=cover.querySelector('.finish-pair')
+      if(pair.dataset.cheers!==String(t.cheers)){
+        pair.dataset.cheers=t.cheers
+        pair.setAttribute('aria-label',t.cheers===3?'两只小狗都送出了爱心':names[t.cheers-1]+'送出了爱心')
+      }
+    }
     const moment=t.time+'|'+t.phase+'|'+lag+'|'+t.started
     if(!body&&lastDraw===moment)return
     lastDraw=moment
@@ -282,7 +296,11 @@ export function createView(root){
     const predicted=body?{...t,duo:[t.duo[0],{...body,fx:t.duo[1].fx,move:t.duo[1].move}]}:t
     t.duo.forEach((p,i)=>{
       runner(runners[i],i,predicted,s.wear[i],body&&i?0:extrapolate,fx)
-      marks[i].classList.toggle('got',t.keys[i])
+      const last=t.skip?.last
+      const showBeat=last!==undefined&&t.skip.phase>=.5
+      const got=last===undefined?t.keys[i]:showBeat&&!!(last&(1<<i))
+      marks[i].classList.toggle('got',got)
+      marks[i].classList.toggle('missed',showBeat&&!got)
     })
     for(const [button,i,key] of keys){
       button.classList.toggle('pressed',predicted.duo[i].held[key])
