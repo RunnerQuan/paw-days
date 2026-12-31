@@ -56,7 +56,9 @@ function features(s) {
       : path('M280.4 925.3Q279.9 919.7 289.2 919.8Q298.5 919.5 297.5 925.4Q296.4 931 289 932Q281 931.3 280.4 925.3', black) +
         line('M288.8 929.5L288.8 946.1M259.5 949.3C264.6 955.9 274.2 952.5 288.6 946.5C295.8 952.2 311.2 954.9 318.4 949.4', 9.4)
   }
-  return eyes(s) + muzzle
+  const blush = s.pose === 'happy' && !s.side
+    ? [241,337].map(x => oval(x, s.yellow ? 403 : 948, 10, 5.8, s.yellow ? '#f4a18c' : '#ffb5b0')).join('') : ''
+  return blush + eyes(s) + muzzle
 }
 
 function profileEar(s,art) {
@@ -184,8 +186,10 @@ function frontArm(s, right) {
   const y = yellow ? 435 : 986
   const local = `translate(${x} ${y}) scale(${right ? -1 : 1} 1)`
   if (pose === 'happy') {
-    const lifted = path('M0 1Q-25 6-37-13C-55-35-82-11-62 13Q-31 49 13 39', fur, w)
-    return group(local, rock(anim, 0, 2, 6, .35, lifted))
+    // Fold the paws towards the chest. Keep their tips inside the ears.
+    const paw = yellow ? 'M0 1Q-12 26-1 43C10 60 44 55 46 33Q47 16 27 19'
+      : 'M0 0Q-12 26-3 41Q4 55 26 51C54 47 55 14 31 16'
+    return group(local, rock(anim, 0, 6, 5, yellow ? .43 : .48, path(paw, fur, w)))
   }
   if (pose === 'hug') {
     if (s.back) return group(local, path('M0 0C-16 10-42 40-22 53Q-8 62 11 48L18 43', fur, w))
@@ -215,7 +219,7 @@ function frontBody(s) {
   const chest = s.yellow
     ? 'M220 430H355L357 458L348 485H227L219 454Z'
     : 'M212 970H364L365 1008L355 1031H217L210 1008Z'
-  const frontPaws = !s.back && (s.pose === 'hug' || s.pose === 'sleep' || s.pose === 'brace')
+  const frontPaws = !s.back && (s.pose === 'happy' || s.pose === 'hug' || s.pose === 'sleep' || s.pose === 'brace')
   const arms = frontArm(s, true) + frontArm(s, false)
   return (s.back ? '' : tail(s)) + path(chest, s.fur) + (frontPaws ? '' : arms) +
     frontLegs(s) + (frontPaws ? arms : '') + (s.back ? tail(s) : '')
@@ -267,7 +271,7 @@ function sideGesture(s, drop) {
     leap: 'M12 0Q-8-1-42-17C-76-33-91 4-62 18Q-14 40 10 36',
     dash: 'M-15 4Q-9-15 40-28C74-37 79-3 51 12Q24 30 0 34',
     brake: 'M15-2Q15 37-26 51C-62 63-70 29-46 17L-25 5',
-    happy: 'M8 3Q-16-4-46-25C-70-46-90-25-76-3Q-58 24-12 38',
+    happy: 'M13 2Q0 10-20 2C-47-9-53 25-32 36Q-9 48 8 33',
     hug: 'M7 0Q-11 7-78 6C-117 4-115 47-76 50Q-3 53 22 28',
     sleep: 'M12 1Q-8 32-38 30C-66 27-72-8-43-10L-18-9'
   }[s.pose]
@@ -335,13 +339,13 @@ export function dogSVG(id, pose = 'idle', accessory = '', view = 'front') {
   const skull = group(drop ? `translate(0 ${drop})` : '', head(s, accessory))
   // Tuck the legs on the jump so even the straw hat clears the player tag.
   const happy = pose === 'happy'
-  const rhythm = happy ? .69 : s.walk ? s.period/2 : asleep ? 3.6 : s.yellow ? 2.7 : 3.1
-  const breath = happy ? '1 1;1 .977;1 .969;1 .977;1 1;1 1' :
+  const rhythm = happy ? (s.yellow ? 1.53 : 1.66) : s.walk ? s.period/2 : asleep ? 3.6 : s.yellow ? 2.7 : 3.1
+  const breath = happy ? '1 1;1 .955;1 1.016;1 .965;1 1;1 1;1 1;1 1' :
     s.walk ? '1 .982;1 1.008;1 .982' : '1 1;1 .988;1 1'
   const art = (s.side && !s.yellow ? skull + body : body + skull) + (s.side ? sideGesture(s, drop) : '')
   const scene = animate(s.anim, 'scale', breath, rhythm, group(`translate(${-x} ${-s.bottom})`, art))
   const jump = s.run ? animate(s.anim,'translate','0 0;0 -7;0 0',rhythm,scene) :
-    animate(s.anim && happy, 'translate', '0 0;0 -9;0 -12;0 -9;0 0;0 0', rhythm, scene)
+    animate(s.anim && happy, 'translate', '0 0;0 0;0 -17;0 0;0 0;0 0;0 0;0 0', rhythm, scene)
   const posture = pose==='peek' ? group('rotate(-15)', jump) : jump
   return stage(`translate(64 123) scale(${s.side ? -.42 : .42} .42)`, posture)
 }

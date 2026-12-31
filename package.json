@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "node server.mjs",
-    "test": "node --test tests",
+    "test": "node --test",
+    "check:latency": "node scripts/latency-check.mjs",
+    "check:mixed": "node scripts/mixed-check.mjs",
     "check:browser": "node scripts/browser-check.mjs",
     "check:trail": "node scripts/trail-check.mjs",
     "check:motion": "node scripts/motion-check.mjs",

@@ -2,6 +2,7 @@ import {clock,command,flightTime,gauge,locations,makeGame,names,saveData,spots,s
 import {checklist,activity,panel,btn} from './views.js'
 import {icon} from './icons.js'
 import {paintDog} from './dogs.js'
+import {arcade,ArcadeHost,ArcadeGuest} from './arcade-net.js'
 import {Coop} from './coop.js'
 import {validState} from './validate.js'
 import {settings,sound,toggle,wake} from './audio.js'
@@ -45,9 +46,23 @@ function notify(message){
     noticeTimer=setTimeout(()=>dest.classList.remove('show'),2400)
   }
 }
+let hostPlay=new ArcadeHost(),guestPlay=new ArcadeGuest()
+function playInput(i,m){
+  if(status.peer&&arcade(s.trip)){
+    if(hostPlay.input(s.trip,i,m,performance.now()))return
+    if(m.kind==='sync'){lastPacket='';return}
+  }
+  command(s,i,m)
+}
 const coop=new Coop({
   onStatus(next){
     const old=status
+    if(old.role==='host'&&old.peer&&!next.peer&&s.trip?.started&&arcade(s.trip))
+      command(s,0,{kind:'trail',id:s.trip.id,value:'pause'})
+    if(old.peer!==next.peer||old.role!==next.role){
+      hostPlay=new ArcadeHost();guestPlay=new ArcadeGuest()
+      if(old.role==='guest'||next.role==='guest')view.invalidate()
+    }
     status=next
     selected=self()
     if(old.role!=='guest'&&next.role==='guest'){myGame=s;justJoined=true}
@@ -55,7 +70,7 @@ const coop=new Coop({
     if(old.role==='host'&&old.peer&&next.role!=='host'){releaseTrail(s.trip,1);stopPlayer(s.players[1])}
     if(next.role==='host'){
       if(next.peer!==old.peer&&!s.act){stopPlayer(s.players[1]);releaseTrail(s.trip,1)}
-      if(next.peer){coop.sendState(s);lastPacket=''}
+      if(next.peer){coop.sendState(hostPlay.snapshot(s,performance.now()));lastPacket=''}
     }
     if(next.peer&&!old.peer){
       if(tab==='room')dismiss()
@@ -64,22 +79,26 @@ const coop=new Coop({
     invalidate()
     if(tab)refreshPanel()
     if(next.reason)notify(next.reason)
+    else if(old.peer&&!next.peer&&arcade(s.trip)&&s.trip.started&&s.trip.phase!=='won'&&next.role!=='local')
+      notify('伙伴已离线，游戏暂停')
   },
   onInput(input){
-    if(status.role==='host'&&status.peer)command(s,1,input)
+    if(status.role==='host'&&status.peer)playInput(1,input)
   },
   onState(state){
     if(!validState(state))return
     latest=performance.now()
-    s=state
-    if(justJoined){lastEvent=s.event?.id||0;justJoined=false}
+    const {sync,...gameState}=state
+    s=gameState
+    guestPlay.receive(s.trip,sync,latest,m=>coop.sendInput(m))
+    if(justJoined){view.invalidate();lastEvent=s.event?.id||0;justJoined=false}
   }
 })
 function invalidate(){actKey=hudKey=panelKey=''}
 function send(m,i=selected){
   if(!canPlay(i))return
-  if(status.role==='guest'){coop.sendInput(m);return}
-  command(s,i,m)
+  if(status.role==='guest')return guestPlay.send(s.trip,m,performance.now(),v=>coop.sendInput(v))
+  playInput(i,m)
 }
 function actMessage(kind,value){return {kind,value,id:s.act?.id,step:s.act?.step}}
 function closeActivity(){
@@ -162,12 +181,20 @@ function show(which,data=''){
 }
 function doAction(code){
   const [key,val,extra]=code.split(':')
-  if(key!=='pick'&&key!=='sound'&&key!=='audio')sound('tap')
+  if(key!=='pick'&&key!=='sound'&&key!=='audio')sound(key==='cheer'?'heart':'tap')
   if(key==='quit')return closeActivity()
   if(key==='pick')return send(actMessage('pick',extra),Number(val))
   if(s.act)return
   switch(key){
     case 'close':return dismiss()
+    case 'cheer':{
+      const pair=trail.querySelector('.finish-pair')
+      if(!pair||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+      const heart=pair.querySelector('.icon')
+      heart.getAnimations().forEach(a=>a.cancel())
+      heart.animate([{transform:'scale(1)'},{transform:'scale(1.32) rotate(-8deg)'},{transform:'scale(1)'}],{duration:420,easing:'ease-out'})
+      return
+    }
     case 'audio':toggle(val);if(tab)refreshPanel();sound();break
     case 'sound':toggle('music');sound();break
     case 'toggle':listOpen=!listOpen;break
@@ -361,7 +388,10 @@ window.addEventListener('keyup',e=>{
 window.addEventListener('blur',clearKeys)
 window.addEventListener('pagehide',save)
 compact.addEventListener('change',()=>{if(compact.matches)listOpen=false})
-mobile.addEventListener('change',()=>{bg='';invalidate()})
+mobile.addEventListener('change',()=>{
+  for(const source of [...held.keys()])if(typeof source==='number')release(source)
+  bg='';invalidate()
+})
 
 const mobileCoords={home:[[20,27],[65,31],[86,27]],post:[[14,33],[63,35],[85,30]],park:[[21,40],[61,40],[86,37]],garden:[[50,39],[85,35]]}
 function sceneSpots(){
@@ -486,11 +516,12 @@ function drawActivity(){
 function update(time){
   const dt=Math.min(.087,Math.max(0,(time-lastFrame)/1000))
   lastFrame=time
+  if(status.role==='host'&&status.peer&&arcade(s.trip))hostPlay.record(s.trip,time,dt)
   if(status.role!=='guest')tick(s,dt)
   if(status.role==='host'&&status.peer&&time-lastSend>(s.trip?36:66)){
     const packet=JSON.stringify(s)
     if(packet!==lastPacket||time-lastSend>1000){
-      coop.sendState(s)
+      coop.sendState(hostPlay.snapshot(s,time))
       lastPacket=packet
       lastSend=time
     }
@@ -517,7 +548,13 @@ function playTrail(){
       if(t.phase==='won'&&savedWin!==id){savedWin=id;save()}
     }
   }
-  view.draw(s,status,displayMoment())
+  let lag=displayMoment(),body
+  if(status.role==='guest'&&status.peer&&arcade(t)){
+    const now=performance.now()
+    lag=guestPlay.age(now,lag)
+    body=guestPlay.body(t,now,lag)
+  }
+  view.draw(s,status,lag,body)
 }
 function playTown(){
   if(seenTrip){

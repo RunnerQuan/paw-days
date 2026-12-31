@@ -2,7 +2,7 @@ import {levels,platforms,nearForPass,pendulum,unlocked,canPull,W,H} from './trai
 import {landscape,charm} from './trail-art.js'
 import {drawRally} from './rally.js'
 import {drawSkip} from './skip.js'
-import {paintDog,dogFace} from './dogs.js'
+import {paintDog,dogFace,dogSVG} from './dogs.js'
 import {names} from './game.js'
 import {icon} from './icons.js'
 import {btn} from './views.js'
@@ -86,7 +86,13 @@ function result(t,s){
   const contest=contests[l.mode]||{name:'爪印',max:2}
   const stats=[contest.name+' '+score(t)+' / '+contest.max,(l.keys.length?'跌落 ':'失误 ')+t.falls+' 次','用时 '+record(t.time)]
   return `<div class="paper adventure-card finished-card">
-    ${starbar(t.stars)}
+    <div class="finish-photo">
+      ${starbar(t.stars)}
+      <button class="finish-pair" data-do="cheer" aria-label="和小狗一起庆祝">
+        ${dogSVG(0,'happy',s.wear[0])}${dogSVG(1,'happy',s.wear[1])}
+        ${icon('heart')}
+      </button>
+    </div>
     <h2>${l.name} · 过关啦！</h2>
     <div class="finished-time">最快 ${record(s.records[t.level].time)}</div>
     <div class="criteria">
@@ -141,7 +147,7 @@ function runner(el,idx,t,wear,lag,container){
   const stretch=p.spring?.86:dash?.84:air?.96+.115*Math.abs(flight):1-1.37*p.land
   const lean=dash?18:air?flight*9+speed*3:active?speed*6:0
   const pose=t.ready[idx]&&unlocked(t)?'happy':reaching?'hug':dash?'dash':air?'leap':p.spring?'brace':active?(braking?'brake':'run'):'idle'
-  const view=side?'side':'front'
+  const view=side&&pose!=='happy'?'side':'front'
   const sprite=el.querySelector('.runner-art')
   const x=Math.max(25,Math.min(W-25,p.x+lag*p.vx)),y=p.y+p.vy*lag
   const ox=Math.max(25,Math.min(W-25,other.x+lag*other.vx)),oy=other.y+other.vy*lag
@@ -226,7 +232,7 @@ function mechanisms(t,l,stage,fx,lag){
 export function createView(root){
   let stamp='',phase='',header='',clock='',stage,runners,fx,keys,cover,lastDraw=''
   let timer,points,marks
-  function draw(s,status,lag){
+  function draw(s,status,lag,body){
     const t=s.trip,l=levels[t.level]
     const code=[status.role,status.code,status.peer,status.connected].join('-')
     const id=[t.id,t.level,s.wear].join('/')
@@ -263,7 +269,7 @@ export function createView(root){
       if(!cover.hidden)cover.querySelector('.primary')?.focus({preventScroll:true})
     }
     const moment=t.time+'|'+t.phase+'|'+lag+'|'+t.started
-    if(lastDraw===moment)return
+    if(!body&&lastDraw===moment)return
     lastDraw=moment
     const time=reading(t.time)
     if(clock!==time){timer.textContent=time;clock=time}
@@ -272,13 +278,14 @@ export function createView(root){
       if(points.textContent!==earned)points.textContent=earned
     }
     const extrapolate=t.phase==='running'&&t.started?Math.min(.05,lag):0
-    mechanisms(t,l,stage,fx,extrapolate)
+    mechanisms(t,l,stage,fx,body&&t.started?lag:extrapolate)
+    const predicted=body?{...t,duo:[t.duo[0],{...body,fx:t.duo[1].fx,move:t.duo[1].move}]}:t
     t.duo.forEach((p,i)=>{
-      runner(runners[i],i,t,s.wear[i],extrapolate,fx)
+      runner(runners[i],i,predicted,s.wear[i],body&&i?0:extrapolate,fx)
       marks[i].classList.toggle('got',t.keys[i])
     })
     for(const [button,i,key] of keys){
-      button.classList.toggle('pressed',t.duo[i].held[key])
+      button.classList.toggle('pressed',predicted.duo[i].held[key])
       if(key==='use'&&i==='1'){
         const pass=nearForPass(t),skill=pass?'pass':'dash'
         if(button.dataset.skill!==skill){
@@ -292,5 +299,5 @@ export function createView(root){
       }
     }
   }
-  return {draw,remove(){stamp='';root.replaceChildren()}}
+  return {draw,invalidate(){stamp=''},remove(){stamp='';root.replaceChildren()}}
 }
