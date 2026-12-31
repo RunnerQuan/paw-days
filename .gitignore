@@ -1,0 +1,11 @@
+node_modules/
+.taste-skill/
+.tmp/
+*.log
+art-source/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

@@ -1,0 +1,28 @@
+{
+  "name": "paw-days",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "test": "node --test tests",
+    "check:browser": "node scripts/browser-check.mjs",
+    "check:trail": "node scripts/trail-check.mjs",
+    "build": "node scripts/offline.mjs",
+    "check:offline": "node scripts/offline-check.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jsqr": "^1.4.0",
+    "playwright-core": "^1.66.1",
+    "qrcode-generator": "^2.0.4",
+    "sharp": "^0.35.6"
+  }
+}
