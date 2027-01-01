@@ -5,7 +5,26 @@ import {chromium,devices,webkit} from 'playwright-core'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import sharp from 'sharp'
+import {dogSVG} from '../public/dogs.js'
+import {souvenirs} from '../public/scrapbook.js'
 import {levels} from '../public/trail.js'
+
+// Check the unadorned stickers before scenery can hide a gap in a moving ear.
+for(const id of [0,1]){
+  for(const pose of new Set(souvenirs.map(pair=>pair[id+1]))){
+    const svg=dogSVG(id,pose).replace('width="100%" height="100%"','width="512" height="512"')
+    const alpha=await sharp(Buffer.from(svg)).extractChannel('alpha').raw().toBuffer()
+    // Across the cheeks (below the ears, above the paws) the fur must be opaque.
+    for(let y=45*4;y<57*4;y++){
+      const row=alpha.subarray(y*512,(y+1)*512)
+      const left=row.findIndex(v=>v>245),right=row.findLastIndex(v=>v>245)
+      assert.ok(right-left>160 && row.subarray(left,right).every(v=>v>175),
+        `gap in pup ${id} ${pose} at y=${y/4}`)
+    }
+    const feet=alpha.findLastIndex(v=>v>230)/512/4
+    assert.ok(Math.abs(feet-123)<3,`pup ${id} ${pose} off the ground at ${feet}`)
+  }
+}
 
 const engine=process.env.MIXED_WEBKIT==='1'?webkit:chromium
 const browser=await engine.launch(process.env.BROWSER_PATH?{executablePath:process.env.BROWSER_PATH}:
