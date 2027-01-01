@@ -1,4 +1,4 @@
-import {levels,levelIndex,emptyRecords,goodRecord,enterTrail,tickTrail,trailCommand} from './trail.js'
+import {levels,levelIndex,comboLimit,emptyRecords,goodRecord,enterTrail,tickTrail,trailCommand} from './trail.js'
 // All locations use the same percent-based floor. Only the host advances the simulation.
 export const spots = {
   home: [['cook',21,21,'pot','做饭'],['sleep',69,25,'moon','休息'],['map',85,23,'map','出门']],
@@ -13,7 +13,18 @@ export const tasks = [
   ['work','去邮局上班','post','mail',60,2],
   ['play','去公园玩飞盘','park','disc',30,3]
 ]
+export const dailyBonus=15, goldBand=.10, mailWindow=1.5
+export function dailyTask(day){
+  const type=tasks[(day-1)%3][0]
+  const target=(type==='cook'?2:3)+Number((day-1)%6>=3)
+  return {type,target,name:{cook:'黄金火候',work:'同步邮差',play:'飞盘连击'}[type]}
+}
 export const items = {flower:['小雏菊',30],bow:['莓果蝴蝶结',50],hat:['麦田草帽',80]}
+export function validMemory(m,day,owned,level){
+  return !!m&&Number.isSafeInteger(m.day)&&m.day>=1&&m.day<=day&&
+    Number.isInteger(m.best)&&m.best>=0&&m.best<=comboLimit(level)&&
+    Array.isArray(m.wear)&&m.wear.length===2&&m.wear.every(w=>w===''||owned.includes(w))
+}
 export const menus = [
   ['番茄厚蛋吐司','bread','tomato','egg'],
   ['蘑菇蔬菜汤','carrot','mushroom','tomato'],
@@ -41,9 +52,9 @@ export function clock(s) {
 export const recipe = s => menus[(s.day-1)%menus.length]
 export function makeGame(data={}) {
   const p = (x,face)=>({x,y:75,face,view:'front',dx:0,dy:0,dest:null,walk:false})
-  const s={day:1,coins:120,hearts:0,done:[],hugged:false,owned:[],wear:['',''],
+  const s={day:1,coins:120,hearts:0,done:[],dailyDone:false,hugged:false,owned:[],wear:['',''],
     bag:[0,0,0,0],letters:0,catches:0,diary:[],photos:[],scene:'home',
-    plots:[null,null,null],harvest:0,records:emptyRecords(),trip:null,
+    plots:[null,null,null],harvest:0,records:emptyRecords(),memories:levels.map(()=>null),trip:null,
     players:[p(42.8,1),p(57.2,-1)],act:null,event:null,seq:0}
   if (data?.v===1) {
     if(Array.isArray(data.records))s.records=s.records.map((v,i)=>goodRecord(data.records[i])?data.records[i]:v)
@@ -51,11 +62,18 @@ export function makeGame(data={}) {
     if(Array.isArray(data.plots))s.plots=s.plots.map((_,i)=>validPlot(data.plots[i])?data.plots[i]:null)
     for(const k of ['hugged'])s[k]=!!data[k]
     if (Array.isArray(data.done)) s.done=tasks.map(t=>t[0]).filter(t=>data.done.includes(t))
+    s.dailyDone=data.dailyDone===true&&s.done.includes(dailyTask(s.day).type)
     if (Array.isArray(data.photos)) s.photos=tasks.map(t=>t[0]).filter(t=>data.photos.includes(t))
     if (Array.isArray(data.owned)) s.owned=Object.keys(items).filter(t=>data.owned.includes(t))
     s.wear=s.wear.map((_,i)=>s.owned.includes(data.wear?.[i])?data.wear[i]:'')
+    if(Array.isArray(data.memories))s.memories=s.memories.map((_,i)=>{
+      const m=data.memories[i]
+      return s.records[i].stars&&validMemory(m,s.day,s.owned,i)?{day:m.day,wear:[...m.wear],best:m.best}:null
+    })
     s.bag=s.bag.map((_,i)=>Number.isSafeInteger(data.bag?.[i])&&data.bag[i]>=0?data.bag[i]:0)
-    if(Array.isArray(data.diary))s.diary=data.diary.filter(d=>Number.isSafeInteger(d?.day)&&Number.isInteger(d?.count)&&d.count>=0&&d.count<=3&&typeof d.hugged==='boolean').slice(0,14)
+    if(Array.isArray(data.diary))s.diary=data.diary
+      .filter(d=>Number.isSafeInteger(d?.day)&&d.day>0&&Number.isInteger(d.count)&&d.count>=0&&d.count<=3&&typeof d.hugged==='boolean')
+      .slice(0,14).map(({day,count,hugged,dailyDone})=>({day,count,hugged,dailyDone:dailyDone===true}))
     if (typeof data.scene==='string'&&Object.hasOwn(locations,data.scene))s.scene=data.scene
   }
   return s
@@ -89,6 +107,11 @@ function go(s,to) {
   resetPair(s)
 }
 function begin(s,type) {
+  const daily=type==='daily'
+  if(daily){
+    if(s.dailyDone)return
+    type=dailyTask(s.day).type
+  }
   const task=tasks.find(t=>t[0]===type)
   if(task&&s.scene!==task[2])go(s,task[2])
   stop(s)
@@ -98,6 +121,7 @@ function begin(s,type) {
   const dist=type==='hug'?4.45:type==='play'?24:6
   s.players.forEach((p,i)=>p.dest=[x+(i?dist:-dist),y])
   s.act={type,phase:'approach',step:0,t:0,id:++s.seq}
+  if(daily)s.act.daily={score:0,slip:false}
 }
 export function order(day,step) {
   const n=(day*7+step*11)%13
@@ -113,6 +137,22 @@ export function gauge(t) {return 1-Math.abs(t%2-1)}
 export function targetBand(step) {return [.49,.66,.37][step]}
 export function flightTime(step) {return 2.2-.16*step}
 export const catchWindow={start:.72,end:1.18}
+// A missed attempt never removes ordinary progress. Once earned, a streak
+// stays banked for the rest of this round, but quitting won't pay the bonus.
+function dailyMiss(s){
+  const a=s.act
+  if(a.daily&&a.daily.score<dailyTask(s.day).target){
+    a.daily.slip=true
+    if(a.type==='play')a.daily.score=0
+  }
+  event(s,'miss')
+}
+function dailyStep(s,precise=true){
+  const d=s.act.daily
+  if(!d)return
+  if(!d.slip&&precise&&d.score<dailyTask(s.day).target)d.score++
+  d.slip=false
+}
 function finish(s) {
   const a=s.act, [, , , ,coins,hearts]=tasks.find(t=>t[0]===a.type)
   const first=!s.done.includes(a.type)
@@ -123,6 +163,10 @@ function finish(s) {
   if(a.type==='play')s.catches+=4
   a.coins=first?coins:10
   a.hearts=first?hearts:1
+  if(a.daily&&!s.dailyDone&&a.daily.score===dailyTask(s.day).target){
+    s.dailyDone=true
+    a.coins+=dailyBonus
+  }
   if(a.type==='cook'&&s.harvest>0){s.harvest--;a.hearts+=2;a.fresh=true}
   s.coins+=a.coins
   s.hearts+=a.hearts
@@ -132,6 +176,9 @@ function finish(s) {
 }
 function completeTrail(s){
   const t=s.trip,record=s.records[t.level],l=levels[t.level]
+  // Keep the outfits from the first photo, even when a later run sets a record.
+  const photo=s.memories[t.level]??={day:s.day,wear:[...s.wear],best:0}
+  photo.best=Math.max(photo.best,t.combo?.best||0)
   t.reward=record.stars===0?25:0
   t.hearts=Math.max(0,t.stars-record.stars)
   record.stars=Math.max(record.stars,t.stars)
@@ -155,34 +202,43 @@ function gameAction(s,i,m) {
     return
   }
   if(m.kind!=='pick')return
+  if(a.phase==='reward'){
+    if(a.daily&&!s.dailyDone&&m.value==='retry')begin(s,'daily')
+    return
+  }
   if(a.type==='cook') {
     if(!i&&a.phase==='choose') {
-      if(m.value!==recipe(s)[a.step+1])return event(s,'miss')
+      if(m.value!==recipe(s)[a.step+1])return dailyMiss(s)
       a.phase='heat'
       a.t=0
       event(s,'ding')
     } else if(i&&a.phase==='heat'){
-      if(Math.abs(gauge(a.t)-targetBand(a.step))>.174)return event(s,'miss')
+      const error=Math.abs(gauge(a.t)-targetBand(a.step))
+      if(error>.174)return dailyMiss(s)
+      dailyStep(s,error<=goldBand)
       a.step++
       if(a.step===3)return finish(s)
       a.phase='choose'
       event(s,'ding')
     }
   } else if(a.type==='work'&&a.phase==='sort'&&!a.ready[i]) {
-    if(m.value!==order(s.day,a.step)[i])return event(s,'miss')
+    if(m.value!==order(s.day,a.step)[i])return dailyMiss(s)
     a.ready[i]=true
     if(a.ready.every(Boolean)){
+      dailyStep(s,a.t<=mailWindow)
       a.phase='sent'
       a.t=0
-    }
+    }else if(a.daily)a.t=0
     event(s,'ding')
   } else if(a.type==='play') {
     if(a.phase==='serve'&&i===a.step%2){
+      if(a.daily)a.daily.slip=false
       a.phase='fly'
       a.t=0
       event(s,'throw')
     }else if(a.phase==='fly'&&i!==a.step%2){
-      if(a.t/flightTime(a.step)<catchWindow.start)return event(s,'miss')
+      if(a.t/flightTime(a.step)<catchWindow.start)return dailyMiss(s)
+      dailyStep(s)
       a.step++
       if(a.step===4)return finish(s)
       a.phase='serve'
@@ -216,7 +272,7 @@ export function command(s,i,m) {
       }
       break
     case 'start':
-      if(['cook','work','play','hug'].includes(m.value)||(m.value==='sleep'&&s.scene==='home'&&!i))begin(s,m.value)
+      if(['cook','work','play','hug','daily'].includes(m.value)||(m.value==='sleep'&&s.scene==='home'&&!i))begin(s,m.value)
       break
     case 'dress':
       if(m.value===''||typeof m.value==='string'&&Object.hasOwn(items,m.value)){
@@ -304,9 +360,9 @@ export function tick(s,dt) {
     s.act=null
     s.players.forEach((p,i)=>p.dest=[p.x+(i?3:-3),p.y])
   }else if(a.phase==='sleeping'&&a.t>2.25){
-    s.diary.unshift({day:s.day,count:s.done.length,hugged:s.hugged})
+    s.diary.unshift({day:s.day,count:s.done.length,hugged:s.hugged,dailyDone:s.dailyDone})
     s.diary.length=Math.min(14,s.diary.length)
-    s.day++;s.done=[];s.hugged=false
+    s.day++;s.done=[];s.dailyDone=false;s.hugged=false
     for(const plot of s.plots)if(plot?.stage==='watered')plot.stage='ripe'
     s.act=null;resetPair(s)
     event(s,'go')
@@ -317,6 +373,6 @@ export function tick(s,dt) {
   }else if(a.phase==='fly'&&a.t>flightTime(a.step)*catchWindow.end){
     a.phase='serve'
     a.t=0
-    event(s,'miss')
+    dailyMiss(s)
   }
 }

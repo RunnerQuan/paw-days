@@ -78,7 +78,8 @@ try{
     const score=+document.querySelector('.run-score b').textContent
     const lit=document.querySelectorAll(t.skip?'.skip-shell[fill*="shell-gold"]':'.rally-spent').length
     const keys=Array.from(document.querySelectorAll('.player-pin'),el=>el.classList.contains('got'))
-    return {score,lit,falls:t.falls,keys,
+    const chain=document.querySelector('.chain')
+    return {score,lit,falls:t.falls,keys,combo:+chain.dataset.count,best:t.combo?.best,
       mask:t.rally?.mask,phase:document.querySelector('#trail').dataset.phase,
       held:t.duo.some(p=>Object.values(p.held).some(Boolean)),time:t.time}
   }))
@@ -116,7 +117,7 @@ try{
   const response=await both((p,i)=>p.evaluate(i=>document.querySelector('.runner.p'+i).classList.contains('air'),i))
   console.log('first frame airborne',response)
   await run(527,(n,i)=>beat(n+1,i))
-  await pair('rope 83 ms each way',{score:6,falls:0,keys:[true,true]})
+  await pair('rope 83 ms each way',{score:6,falls:0,keys:[true,true],combo:6,best:6})
   assert.deepEqual(response,[true,true])
   await click(host,'tr:reset')
   await run(30,undefined,jitter)
@@ -126,7 +127,7 @@ try{
   const saves=()=>both(p=>p.evaluate(()=>localStorage.getItem('paw-days-v1')))
   const [before,personal]=await saves()
   await run(200,(n,i)=>n===0||n===(i?84:144)?[[i?'ArrowRight':'KeyD',n===0]]:[])
-  await pair('shared finish',{phase:'won',score:6,falls:0})
+  await pair('shared finish',{phase:'won',score:6,falls:0,combo:6,best:6})
   for(const p of pages){
     assert.equal(await p.locator('.finish-pair>svg:not(.icon)').count(),2)
   }
@@ -138,7 +139,13 @@ try{
   for(const p of pages)assert.equal(await p.locator('.finish-pair').getAttribute('data-cheers'),'3')
   const [after,isolated]=await saves()
   assert.equal(JSON.parse(after).coins,(JSON.parse(before)?.coins??120)+25)
+  assert.equal(JSON.parse(after).memories[7].best,6)
   assert.equal(isolated,personal)
+  await click(guest,'book:7')
+  await run(4)
+  await guest.locator('dialog.book a[href][download]').waitFor({state:'attached',timeout:5000})
+  assert.equal(await host.locator('dialog[open]').count(),0)
+  await click(guest,'close')
   await click(host,'tr:reset')
   await run(28)
   await run(53,(n,i)=>n===0&&!i||n===35&&i?tap(i?'ArrowUp':'KeyW'):[])
@@ -203,6 +210,38 @@ try{
   }
   await run(47,(n,i)=>n===0?[[i?'ArrowLeft':'KeyA',true]]:[])
   await interrupt(0)
+
+  // Click at the actual visitor-side needle position, never at host time.
+  const wallet=JSON.parse(after).coins
+  await click(host,'tr:home')
+  await run(22,undefined,steady)
+  await click(host,'start:daily')
+  await run(110)
+  const aim=async food=>{
+    await click(host,'pick:0:'+food)
+    for(let frame=0;frame<90;frame++){
+      await run(1)
+      const shot=await guest.evaluate(()=>{
+        const meter=document.querySelector('.bar em'),needle=document.querySelector('#needle')
+        const diff=parseFloat(needle?.style.left)-parseFloat(meter?.style.left)
+        if(!Number.isFinite(diff)||Math.abs(diff)>1.1)return
+        document.querySelector('[data-do="pick:1:heat"]').click()
+        return [needle.style.left,meter.style.left]
+      })
+      if(!shot)continue
+      await run(18)
+      const result=await both(p=>p.locator('.daily-progress b').textContent())
+      console.log('kitchen',food,shot,result)
+      return result
+    }
+    throw Error('Missed gold target '+food)
+  }
+  const hit=await aim('bread')
+  assert.deepEqual(hit,['1 / 2','1 / 2'])
+  await run(20,undefined,jitter)
+  assert.deepEqual(await aim('tomato'),['2 / 2','2 / 2'])
+  await aim('egg')
+  for(const p of pages)assert.equal(await p.locator('#coins').textContent(),String(wallet+35))
   assert.deepEqual(errors,[])
 }finally{
   await browser?.close()

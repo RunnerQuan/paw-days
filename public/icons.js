@@ -7,6 +7,8 @@ const leaf='<path fill="#93ce76" d="M7 40C2 12 20 8 42 6 46 34 26 44 7 40Z"/><pa
 const check='<path d="m8 24 11 11L40 12" fill="none" stroke="currentColor" stroke-width="6"/>'
 const flower='<path d="M16 13C14-2 35-1 32 14 45 6 51 27 36 27 49 38 28 52 24 35 17 51 0 38 11 27-5 27 3 6 16 13Z" fill="#fffdf4"/><circle cx="24" cy="23" r="8" fill="#ffbf40"/>'
 const icons={
+  apple:'<path fill="#ff866d" d="M24 15C6 5 0 24 11 39Q16 45 24 42Q33 46 38 37C49 15 35 9 24 15Z"/><path d="M24 17Q24 7 20 4M13 24Q13 20 17 19" fill="none"/><path d="M25 12Q27 1 39 5Q36 15 25 12Z" fill="#a6da77"/>',
+  shell:'<path fill="#ffb765" d="M15 38C9 34 3 28 3 20Q3 14 9 14Q11 6 18 9Q24 3 30 9Q37 6 39 14Q45 14 45 20C45 28 39 34 33 38Q33 43 28 41H20Q15 43 15 38Z"/><path d="M12 19L18 30M20 14L22 29M28 14L26 29M36 19L30 30" stroke="#fff1c3" stroke-width="2.5"/><circle cx="24" cy="35" r="4" fill="#fffed0" stroke-width="2"/>',
   paw:'<g fill="currentColor" stroke="none">'+paw+'</g>',
   heart,sun,leaf,check,flower,
   coin:'<circle cx="24" cy="24" r="21" fill="#f7a328"/><circle cx="24" cy="22.5" r="18.4" fill="#ffdb52" stroke="none"/><circle cx="24" cy="23" r="15.9" stroke="#d98a23" fill="none" stroke-width="1.6"/><g fill="#cc771c" stroke="none" transform="translate(6 3.5) scale(.75)">'+paw+'</g><path d="M11 13q3-4 7-5" fill="none" stroke="#fffbc3" stroke-width="3"/>',

@@ -1,4 +1,4 @@
-import { items, locations, menus, tasks, validPlot } from './game.js'
+import { dailyTask, items, locations, menus, tasks, validPlot, validMemory } from './game.js'
 import {levels,levelIndex,validTrail,goodRecord} from './trail.js'
 
 const taskKeys = tasks.map(task => task[0])
@@ -51,7 +51,19 @@ function validActivity(a) {
 
 function validDiaryEntry(entry) {
   return record(entry) && count(entry.day) && entry.day > 0 &&
-    count(entry.count) && entry.count <= taskKeys.length && flag(entry.hugged)
+    count(entry.count) && entry.count <= taskKeys.length && flag(entry.hugged) &&
+    (entry.dailyDone === undefined || flag(entry.dailyDone))
+}
+
+function validDaily(s){
+  const {type,target}=dailyTask(s.day)
+  if(s.dailyDone!==undefined&&!flag(s.dailyDone))return false
+  if(s.dailyDone&&!s.done.includes(type))return false
+  const a=s.act,d=a?.daily
+  if(d===undefined)return true
+  if(!record(d)||a.type!==type||!count(d.score)||!flag(d.slip))return false
+  if(d.score>target||d.score>a.step+Number(a.phase==='sent'))return false
+  return !!s.dailyDone===(a.phase==='reward'&&d.score===target)
 }
 
 // Validate the wire snapshot before publishing it to the guest's renderer.
@@ -66,7 +78,9 @@ export function validState(s) {
     entries(s.done, taskKeys.length, key => taskKeys.includes(key)) &&
     entries(s.photos, taskKeys.length, key => taskKeys.includes(key)) &&
     entries(s.owned, accessories.length, key => accessories.includes(key)) &&
+    (s.memories===undefined||Array.isArray(s.memories)&&s.memories.length===levels.length&&
+      s.memories.every((m,i)=>m===null||s.records[i].stars>0&&validMemory(m,s.day,s.owned,i))) &&
     pair(s.wear, key => key === '' || accessories.includes(key)) &&
     entries(s.bag, menus.length, count) && s.bag.length === menus.length &&
-    entries(s.diary, 14, validDiaryEntry) && validActivity(s.act) && validEvent(s.event)
+    entries(s.diary, 14, validDiaryEntry) && validActivity(s.act) && validDaily(s) && validEvent(s.event)
 }

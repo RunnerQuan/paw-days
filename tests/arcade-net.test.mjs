@@ -76,3 +76,18 @@ test('offset accounts for host wait, guest prediction mutates neither snapshot n
   g.receive(t,{stamp:220,ack:1},5170,()=>true)
   assert.equal(g.pending.length,0)
 })
+
+test('the guest needle estimates tap arrival without sending a client-selected score or time',()=>{
+  const g=new ArcadeGuest(),host=new ArcadeHost(),act={type:'cook',phase:'heat',id:3}
+  const send=m=>host.input(null,1,m,180)
+  const read=(stamp,now)=>g.receive(null,host.snapshot({trip:null,act},stamp).sync,now,send,act)
+  read(20,5000)
+  assert.equal(g.stoveAge(5030,.03),.03)
+  read(230,5210) // two 80ms legs and 50ms waiting for a snapshot
+  assert.equal(g.stoveAge(5240,.03),.19)
+  const pick={kind:'pick',value:'heat',step:0,id:3}
+  g.send(null,pick,5240,m=>assert.deepEqual(m,pick))
+  assert.ok(Math.abs(g.stoveAge(6000,.13)-.23)<1e-9)
+  g.receive(null,null,6040,send)
+  assert.equal(g.stoveAge(6050,.01),.01)
+})

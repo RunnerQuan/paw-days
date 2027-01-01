@@ -1,7 +1,8 @@
-// Session-only timing for the two reaction games. Never added to a save.
+// Session-only timing for the two reaction games and the kitchen needle. Never added to a save.
 import {driveTrail,tickTrail,STEP} from './trail.js'
 
 export const arcade=t=>!!(t?.rally||t?.skip)
+export const cooking=a=>a?.type==='cook'&&a.phase!=='reward'
 const windowMs=150
 const active=t=>arcade(t)&&t.phase==='running'&&!t.latched
 const settled=(a,b)=>a.id!==b.id||a.falls!==b.falls||a.skip?.score!==b.skip?.score||
@@ -17,7 +18,7 @@ export class ArcadeHost {
   echo=null
 
   snapshot(s,stamp){
-    return arcade(s.trip)?{...s,sync:{stamp,ack:this.ack,...this.echo}}:s
+    return arcade(s.trip)||cooking(s.act)?{...s,sync:{stamp,ack:this.ack,...this.echo}}:s
   }
   record(t,stamp,dt){
     if(!active(t)||!t.started){this.frames=[];this.local=[];return}
@@ -32,7 +33,7 @@ export class ArcadeHost {
       this.echo={start:m.start,received:now}
       return
     }
-    if(m.id!==t.id)return
+    if(!t||m.id!==t.id)return
     if(m.kind==='trail'){this.frames=[];this.local=[];return}
     if(m.kind!=='control'||!active(t))return
     if(i===0){this.local.push(m);return}
@@ -69,19 +70,21 @@ export class ArcadeGuest {
   pending=[]
   serial=0
   ping=-Infinity
-  receive(t,sync,now,send){
-    if(!active(t)||!Number.isFinite(sync?.stamp)){
+  receive(t,sync,now,send,act){
+    if((!active(t)&&!cooking(act))||!Number.isFinite(sync?.stamp)){
       this.pending=[];this.stamp=undefined
       return
     }
     this.stamp=sync.stamp
-    this.pending=this.pending.filter(m=>m.id===t.id&&m.serial>sync.ack)
+    this.pending=this.pending.filter(m=>m.id===t?.id&&m.serial>sync.ack)
     if(sync.start===this.ping&&Number.isFinite(sync.received)&&this.samples.at(-1)?.start!==sync.start){
       const rtt=now-sync.start-(sync.stamp-sync.received)
       if(rtt>=0&&rtt<1000){
         this.samples.push({start:sync.start,rtt,offset:sync.stamp+rtt/2-now})
         if(this.samples.length>4)this.samples.shift()
-        this.offset=this.samples.reduce((a,b)=>a.rtt<=b.rtt?a:b).offset
+        const best=this.samples.reduce((a,b)=>a.rtt<=b.rtt?a:b)
+        this.offset=best.offset
+        this.oneWay=Math.min(windowMs,best.rtt/2)
       }
     }
     if(now-this.ping>=1000){
@@ -97,6 +100,12 @@ export class ArcadeGuest {
   age(now,elapsed){
     if(this.stamp===undefined||this.offset===undefined)return elapsed
     return Math.max(0,Math.min(windowMs/1000,(now+this.offset-this.stamp)/1000))
+  }
+  // Show where the needle should be when the tap reaches the stove.
+  // No timestamps on picks, wider scoring bands or replay of settled tasks.
+  stoveAge(now,elapsed){
+    if(this.stamp===undefined||this.oneWay===undefined)return elapsed
+    return this.age(now,elapsed)+this.oneWay/1000
   }
   // Predict only the local body. Never publish predicted points, FX or awards.
   body(t,now,age){

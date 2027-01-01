@@ -52,6 +52,7 @@ const bound=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
 const approach=(x,dest,step)=>x+bound(dest-x,-step,step)
 const bool=x=>typeof x==='boolean'
 export const levelIndex=n=>Number.isInteger(n)&&n>=0&&n<levels.length
+export const comboLimit=level=>[3,3,4,4,4,4,7,6][level]
 export const emptyRecords=()=>levels.map(()=>({stars:0,time:0}))
 export const goodRecord=v=>!!v&&Number.isInteger(v.stars)&&v.stars>=0&&v.stars<=3&&Number.isFinite(v.time)&&v.time>=0
 const blank=()=>({l:false,r:false,down:false,jump:false,use:false})
@@ -62,6 +63,7 @@ function pup(x,y) {
 export function createTrail(level,id){
   const l=levels[level]
   return {id,level,phase:'running',time:0,sub:0,started:false,falls:0,lit:false,latched:false,
+    combo:{current:0,best:0},
     rally:l.mode==='rally'?makeRally():null,skip:l.mode==='skip'?makeSkip():null,
     advance:0,drive:0,boosted:false,broken:false,keys:[false,false],parcel:l.mode==='parcel'?1:-1,
     flight:0,from:[0,0],ready:[false,false],wait:0,duo:l.start.map(x=>pup(x,l.ground[0][2])),
@@ -78,6 +80,10 @@ const validTwo=(o,test)=>Array.isArray(o)&&o.length===2&&test(o[0])&&test(o[1])
 export function validTrail(t){
   if(t===null)return true
   if(!t||!levelIndex(t.level)||!Number.isSafeInteger(t.id)||!['running','won','paused'].includes(t.phase))return false
+  if(t.combo!==undefined){
+    const c=t.combo,limit=comboLimit(t.level)
+    if(!c||!Number.isInteger(c.current)||!Number.isInteger(c.best)||c.current<0||c.current>c.best||c.best>limit)return false
+  }
   if(levels[t.level].mode==='rally'?!validRally(t.rally):t.rally!=null)return false
   if(levels[t.level].mode==='skip'?!validSkip(t.skip):t.skip!=null)return false
   if(t.skip&&(t.skip.score===6)!==t.latched)return false
@@ -162,6 +168,7 @@ function respawn(t,p,restart){
   Object.assign(p,pup(x,y),{fx:stamp,stand:index,safe:[x,y,index],hit:.36,flash:.95,held})
   fx(p,'fall')
   t.falls++
+  if(t.combo)t.combo.current=0
 }
 export function driveTrail(t,i,input){
   if(!t||t.phase!=='running'||!input||typeof input.key!=='string'||!Object.hasOwn(blank(),input.key)||!bool(input.on))return
@@ -288,8 +295,15 @@ export function unlocked(t) {
   return t.latched&&t.keys.every(Boolean)&&(!l.fence||t.broken)
     &&(l.boost===undefined||t.boosted)&&(t.parcel!==1)&&t.flight===0&&(l.mode!=='tether'||t.linked)
 }
+// Each platform milestone is permanent for the run, even after a fall.
+// Compare fixed steps so repeated pad presses or jumps cannot farm a streak.
+function milestones(t,l){
+  const teamwork=t.boosted||(t.parcel===0&&!t.flight)||(l.mode==='tether'&&t.linked)
+  return Number(teamwork)+Number(t.latched)+Number(t.keys[0]&&t.keys[1])+Number(t.phase==='won')
+}
 function physics(t,dt){
   const l=levels[t.level]
+  const falls=t.falls,before=t.rally?.mask??t.skip?.score??milestones(t,l)
   t.time+=dt
   t.flight=Math.max(0,t.flight-dt)
   const prev=platforms(t)
@@ -313,6 +327,14 @@ function physics(t,dt){
     t.phase='won';releaseTrail(t)
     t.stars=1+Number(t.falls===0)+Number(t.time<=l.par)
   }
+  // Only settled relay bricks and shared sweeps count in arcade play.
+  // The guest may predict movement, but the displayed counters come from the host.
+  const c=t.combo
+  if(!c)return
+  if(t.falls!==falls){c.current=0;return}
+  const added=t.rally?Number(t.rally.relay&&t.rally.mask!==before):
+    t.skip?t.skip.score-before:milestones(t,l)-before
+  if(added>0){c.current+=added;c.best=Math.max(c.current,c.best)}
 }
 export function tickTrail(t,dt){
   if(!t.started||t.phase!=='running')return

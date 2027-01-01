@@ -6,6 +6,7 @@ import {paintDog,dogFace,dogSVG} from './dogs.js'
 import {names} from './game.js'
 import {icon} from './icons.js'
 import {btn} from './views.js'
+import {souvenirs} from './scrapbook.js'
 import {asset,offline} from './assets.js'
 import {sound,settings} from './audio.js'
 
@@ -18,7 +19,6 @@ const art={
   time:'<circle cx="24" cy="26" r="17" fill="#ffda79"/><path d="M24 15v12l7 4M21 4h6m-3 0v5M38 8l-3 4" fill="none" stroke-width="3.4"/>',
   flag:'<path d="M11 41V6Q20 1 29 6T44 6V28Q38 32 29 28T11 28" fill="#ff8d7b"/><path d="M4 43Q5 36 12 36Q20 36 21 43Z" fill="#9bdd8b"/><path d="M19 14l4 5 9-7" stroke="#fffcec" stroke-width="4" fill="none"/>',
   bolt:'<path d="M28 3L7 29h14l-3 15 23-28H26Z" fill="#ffda66"/>',
-  shell:'<path fill="#ffb765" d="M15 38C9 34 3 28 3 20Q3 14 9 14Q11 6 18 9Q24 3 30 9Q37 6 39 14Q45 14 45 20C45 28 39 34 33 38Q33 43 28 41H20Q15 43 15 38Z"/><path d="M12 19L18 30M20 14L22 29M28 14L26 29M36 19L30 30" stroke="#fff1c3" stroke-width="2.5"/><circle cx="24" cy="35" r="4" fill="#fffed0" stroke-width="2"/>'
 }
 const symbol=name=>`<svg class="icon" viewBox="0 0 48 48" stroke="#633920" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.1" fill="none" aria-hidden="true">${art[name]}</svg>`
 const keyRows=[
@@ -36,7 +36,7 @@ function keysUI(s,status){
   const paired=status.peer
   return [0,1].map(i=>paired&&i!==Number(status.role==='guest')?'':controls(s,i,paired)).join('')
 }
-const contests={rally:{name:'星星',max:7,icon:icon('star')},skip:{name:'贝壳',max:6,icon:symbol('shell')}}
+const contests={rally:{name:'星星',max:7,icon:icon('star')},skip:{name:'贝壳',max:6,icon:icon('shell')}}
 function score(t){
   if(t.skip)return t.skip.score
   if(!t.rally)return t.keys.filter(Boolean).length
@@ -53,6 +53,7 @@ function topper(l,index,status){
       <span class="run-clock">${symbol('time')}<b>00:00</b></span>
       ${contest?`<span class="run-score" role="group" aria-label="${contest.name}">${contest.icon}<b>0</b>/${contest.max}</span>`:
         [0,1].map(i=>`<svg class="tracker t${i}" viewBox="-26 -26 52 52" aria-label="${names[i]}的爪印">${charm(i)}</svg>`).join('')}
+      <span class="chain" hidden>${icon('heart')}<b></b></span>
     </div>
     <div class="trail-nav">
       ${btn('tr:home',icon('home')+'<span>回小镇</span>','paper town-link','aria-label="回小镇"')}
@@ -67,6 +68,7 @@ function starbar(n){
 }
 const again=()=>btn('tr:reset',symbol('retry')+'重新挑战','action')
 const town=()=>btn('tr:home',icon('home')+'回小镇','action')
+const book=t=>btn('book:'+t.level,icon('diary')+'纪念册','mini-tr open-book','aria-label="打开冒险纪念册"')
 function takeBreak(t,s,status){
   const best=s.records[t.level].time
   const total=s.records.reduce((sum,r)=>sum+r.stars,0)
@@ -81,6 +83,7 @@ function takeBreak(t,s,status){
       <span>${icon('star')}${total} / ${levels.length*3}</span>
       <span>本关目标 ${levels[t.level].par} 秒</span>
       ${best?`<span>最快 ${record(best)}</span>`:''}
+      ${book(t)}
     </div>
     ${t.hook?'':`<div class="restart-one">${names.map((n,i)=>status.peer&&i!==Number(status.role==='guest')?'':btn('tr:return:'+i,n+'回起点','mini-tr')).join('')}</div>`}
     <div class="trail-choices">${town()}${again()}${btn('tr:resume','继续玩'+icon('arrow'),'action primary')}</div>
@@ -88,6 +91,7 @@ function takeBreak(t,s,status){
 }
 function result(t,s){
   const l=levels[t.level],last=t.level===levels.length-1
+  const [gift,left,right]=souvenirs[t.level]
   const best=s.records[t.level].time
   const pace=t.time<=l.par?`目标 ${l.par} 秒`:`超时 ${record(t.time-l.par)}`
   const contest=contests[l.mode]||{name:'爪印',max:2}
@@ -95,17 +99,17 @@ function result(t,s){
   return `<div class="paper adventure-card finished-card">
     <div class="finish-photo">
       ${starbar(t.stars)}
-      <button class="finish-pair" data-do="cheer" aria-label="和小狗一起庆祝">
-        ${dogSVG(0,'happy',s.wear[0])}${dogSVG(1,'happy',s.wear[1])}
-        ${icon('heart')}${icon('heart','cheer0')}${icon('heart','cheer1')}
+      <button class="finish-pair" data-do="cheer" data-finale="${l.mode}" aria-label="和小狗一起庆祝">
+        ${dogSVG(0,left,s.wear[0])}${dogSVG(1,right,s.wear[1])}
+        ${icon(gift,'souvenir')}${icon('heart','cheer0')}${icon('heart','cheer1')}
       </button>
     </div>
     <h2>${l.name} · 过关啦！</h2>
-    <div class="finished-time">${best===t.time?'本关最佳':'最快 '+record(best)} · ${pace}</div>
+    <div class="finished-time">${best===t.time?'本关最佳':'最快 '+record(best)} · ${pace} · 最高连击 × ${t.combo?.best??0}</div>
     <div class="criteria">
     ${stats.map((v,i)=>`<div>${icon('star',(!i||(i===1?!t.falls:t.time<=l.par))?'won-star':'dim')}${v}</div>`).join('')}
     </div>
-    <p class="prize">${t.reward?icon('coin')+' +'+t.reward:''}${t.hearts?icon('heart')+' +'+t.hearts:''}${t.bonus?icon('check')+({cook:'做饭',work:'上班',play:'娱乐'})[l.daily]:''}</p>
+    <p class="prize">${t.reward?icon('coin')+' +'+t.reward:''}${t.hearts?icon('heart')+' +'+t.hearts:''}${t.bonus?icon('check')+({cook:'做饭',work:'上班',play:'娱乐'})[l.daily]:''}${book(t)}</p>
     <div class="trail-choices">${town()}${again()}${last?btn('tr:level:0','再玩一轮'+icon('arrow'),'action primary'):btn('tr:next','下一关'+icon('arrow'),'action primary')}</div>
   </div>`
 }
@@ -238,7 +242,7 @@ function mechanisms(t,l,stage,fx,lag){
 // rebuilds the parts whose contents have actually changed.
 export function createView(root){
   let stamp='',phase='',header='',clock='',stage,runners,fx,keys,cover,lastDraw=''
-  let timer,points,marks
+  let timer,points,marks,chain
   function draw(s,status,lag,body){
     const t=s.trip,l=levels[t.level]
     const code=[status.role,status.code,status.peer,status.connected].join('-')
@@ -262,6 +266,7 @@ export function createView(root){
       root.classList.toggle('paired',!!status.peer)
       keys=Array.from(root.querySelectorAll('[data-hold]'),b=>[b,...b.dataset.hold.split(':')])
       timer=root.querySelector('.run-clock b')
+      chain=root.querySelector('.chain')
       points=root.querySelector('.run-score b')
       marks=root.querySelectorAll(points?'.player-pin':'.tracker')
     }
@@ -287,6 +292,16 @@ export function createView(root){
     lastDraw=moment
     const time=reading(t.time)
     if(clock!==time){timer.textContent=time;clock=time}
+    // Like the score, only show confirmed actions, never local predictions.
+    const count=t.combo?.current||0
+    if(chain.dataset.count!==String(count)){
+      const previous=Number(chain.dataset.count)
+      chain.dataset.count=count
+      chain.hidden=!count
+      chain.querySelector('b').textContent='默契连击 × '+count
+      if(count>previous&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        chain.animate([{scale:'1'},{scale:'1.14'},{scale:'1'}],{duration:320})
+    }
     if(points){
       const earned=String(score(t))
       if(points.textContent!==earned)points.textContent=earned

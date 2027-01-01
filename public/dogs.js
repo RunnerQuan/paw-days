@@ -1,7 +1,8 @@
 // Geometry follows the supplied 1080 × 1440 turnaround. Keeping its coordinates
 // makes the broken ink strokes and the two distinct silhouettes easy to adjust.
 // SMIL elements target their own parent: no ids, no timers, no shared CSS.
-const black = '#030302', white = '#fff', gold = '#ebd3b0', red = '#f06259'
+const black = '#160e0b', white = '#fff', gold = '#f0d1a3', red = '#f06259'
+const earGold = '#e4b986', earPink = '#ffdfd9'
 
 const group = (t, content) => t ? `<g transform="${t}">${content}</g>` : content
 const oval = (x, y, rx, ry, fill = black, width = 0) =>
@@ -29,36 +30,47 @@ function rock(on, x, y, angle, period, content) {
 function eyes(s) {
   const {yellow, side, pose, anim} = s
   const y = yellow ? 384.6 : side ? 930.3 : 928.9
-  const positions = side ? [yellow ? 484.5 : 488] : [yellow ? 262.2 : 257.8, yellow ? 318 : 318.1]
-  const closed = pose === 'sleep' || pose === 'hug' || pose === 'happy'
-  const dots = positions.map((x, i) => {
-    if (closed) return line(`M${x-7} 0q7 ${pose === 'sleep' ? 8 : -10} 14 0`, yellow ? 7.5 : 8.3)
-    if (side) return oval(x, 0, yellow ? 4.3 : 5.5, yellow ? 5.7 : 6.9)
-    return oval(x, i ? .35 : 0, yellow ? 4.8 : 5.6, yellow ? 5 : 5.9)
+  const positions = side ? [yellow ? 484.5 : 488] : [yellow ? 260 : 256, 320]
+  const rested = pose === 'sleep' || pose === 'snuggle'
+  const closed = rested || pose === 'hug' || pose === 'happy' || pose === 'yay'
+  return positions.map((x, i) => {
+    // A wink leaves the eye facing the other player open.
+    const shut = closed || (pose === 'wink' && i === Number(yellow))
+    const lid = rested ? 'M-9 -1q9 10 18 0' : pose === 'yay' ? 'M-10 3q10 -16 20 0' : 'M-9 1q9 -12 18 0'
+    const dot = side ? oval(0, 0, yellow ? 5.4 : 6, yellow ? 6.6 : 7.1) :
+      oval(0, i ? .35 : 0, yellow ? 5.9 : 6.4, yellow ? 6.2 : 6.8)
+    const eye = shut ? line(lid, yellow ? 7.9 : 8.6) :
+      animate(anim, 'scale', '1 1;1 1;1 .08;1 1;1 1', yellow ? 3.95 : 4.7, dot, '0;.70;.718;.742;1')
+    return group(`translate(${x} ${y})`, eye)
   }).join('')
-  return group(`translate(0 ${y})`, animate(anim && !closed, 'scale',
-    '1 1;1 1;1 .08;1 1;1 1', yellow ? 3.95 : 4.7, dots, '0;.70;.718;.742;1'))
 }
 
 function features(s) {
   if (s.back) return ''
+  const {yellow, side, pose} = s
+  const rosy = s.celebrate || pose==='hug' || pose==='sleep' || pose==='peek'
+  const tint = yellow ? (rosy ? '#f59279' : '#efb396') : (rosy ? '#ffa49d' : '#ffd3cd')
+  const blush = side ? oval(506, yellow ? 403 : 949, 11, 6.2, tint) :
+    [238,340].map(x => oval(x, yellow ? 402 : 947, rosy ? 12 : 9, rosy ? 7.4 : 5.8, tint)).join('')
   let muzzle
-  if (s.side) {
-    muzzle = s.yellow
+  if (side) {
+    muzzle = yellow
       ? path('M451 389Q450 379 459 379Q469 378 464 388Q461 395 456 395Q452 395 451 389', black) +
         line('M457 403Q466 414 477 406', 8.5)
       : path('M448 932Q448 922 459 922Q469 923 463 933Q460 939 453 939Q447 938 448 932', black) +
         line('M454 950Q465 961 477 954', 9.6)
   } else {
-    muzzle = s.yellow
-      ? path('M281.4 383Q281 378 289.2 378.6Q298.8 378 297.8 383.9Q296.7 389.1 289.5 390Q281.9 389 281.4 383', black) +
+    const open = pose==='yay' || (pose==='wink' && yellow)
+    const tongue = open ? group(`translate(289 ${yellow ? 403 : 947})`,
+      path('M-14 3C-14 29 14 29 14 3L0-1Z', '#ff9790', 6.6)) : ''
+    muzzle = tongue + (yellow
+      ? path('M280 383Q280 377 289 377Q299 377 299 383Q298 389 289 390Q281 389 280 383', black) +
         line('M289.6 387.4L289.4 402.1M262.5 404.8Q272.1 413 289.3 402.6Q303.8 412.6 316.7 405.2', 8.35)
-      : path('M280.4 925.3Q279.9 919.7 289.2 919.8Q298.5 919.5 297.5 925.4Q296.4 931 289 932Q281 931.3 280.4 925.3', black) +
-        line('M288.8 929.5L288.8 946.1M259.5 949.3C264.6 955.9 274.2 952.5 288.6 946.5C295.8 952.2 311.2 954.9 318.4 949.4', 9.4)
+      : path('M279 925Q279 919 289 919Q299 919 299 925Q297 931 289 932Q280 931 279 925', black) +
+        line('M288.8 929.5L288.8 946.1M259.5 949.3C264.6 955.9 274.2 952.5 288.6 946.5C295.8 952.2 311.2 954.9 318.4 949.4', 9.4))
   }
-  const blush = s.pose === 'happy' && !s.side
-    ? [241,337].map(x => oval(x, s.yellow ? 403 : 948, 10, 5.8, s.yellow ? '#f4a18c' : '#ffb5b0')).join('') : ''
-  return blush + eyes(s) + muzzle
+  const turn = yellow ? -1 : 1
+  return group(s.celebrate && !side ? `translate(${turn*4} 0) rotate(${turn*3} 289 ${yellow?384:928})` : '', blush + eyes(s) + muzzle)
 }
 
 function profileEar(s,art) {
@@ -74,10 +86,11 @@ function goldenHead(s) {
   const w = s.w
   if (s.side) {
     const skull = 'M490 442.7C467.3 435.6 454.7 419.7 456.8 395L458 383.7Q466 384 467.7 371.5C473.4 339.2 501.8 318.1 539.7 318.5C585.7 318.6 618.2 346 618.2 390.6C618.1 410.9 611.4 425.5 597.6 437.4'
+    const ear = 'M524.2 363.7C518 388.8 512.8 408.8 524.3 422.5C538.7 440.1 575.9 435.4 584.6 414.9C593.6 394.8 582 382.1 570.8 363.8'
     return path(skull + 'Q547 446.3 490 446Z', gold) +
-      path('M460 409Q492 450 604 426L597 437Q546 448 490 446Q466 437 460 409', '#e8cfa9') +
+      path('M460 409Q492 450 604 426L597 437Q546 448 490 446Q466 437 460 409', '#e6c293') +
       line(skull, w) + line('M494 446.6Q539 447.1 594 439.2', 8.6, red) +
-      profileEar(s,line('M524.2 363.7C518 388.8 512.8 408.8 524.3 422.5C538.7 440.1 575.9 435.4 584.6 414.9C593.6 394.8 582 382.1 570.8 363.8', w)) +
+      profileEar(s,path(ear + 'Q546 351 524 364', earGold) + line(ear, w)) +
       features(s)
   }
   const skull = 'M213.7 425.8C194.8 432.3 182.5 416.1 183.6 397.6C184.4 379.4 195.7 371.2 208.6 360.6C219.3 351.9 225.9 341.7 237.2 333.9C251.6 323.4 269.1 318 288.2 318.4C313.7 318.6 336 329 352.4 347.6C362.3 358.6 371 361.8 380.9 371.6C394.6 385.9 394 406.9 383.6 419.2Q374.3 430.5 359.8 425.1'
@@ -85,7 +98,8 @@ function goldenHead(s) {
     ? 'M210.6 407.5Q209.4 427.8 222.6 436.4M364.1 407.6Q364.3 427.5 352 436.4'
     : 'M226.9 363.6C222.4 378.8 214.1 383.6 211.5 401.9Q208.2 425.3 223.5 435.7M347 363.8C351.1 379.5 364.2 389.8 363.8 409.4Q363.2 428.1 350.7 436.3'
   const outer = path(skull + 'Q357 434 351 436Q294 460 223 436Z', gold) +
-    path('M186 401Q197 426 213 417Q280 457 360 418Q382 427 389 399Q386 432 360 424Q352 451 288 449Q224 450 214 425Q194 432 186 401', '#e8cfa9') +
+    path('M186 401Q197 426 213 417Q280 457 360 418Q382 427 389 399Q386 432 360 424Q352 451 288 449Q224 450 214 425Q194 432 186 401', '#e6c293') +
+    (s.back?'':path('M226 363Q210 397 213 424C190 434 176 403 190 383Q198 370 226 363M347 363Q367 400 361 424C384 433 401 400 382 375Q363 363 347 363',earGold))+
     line(skull, w)
   return group(s.back ? 'translate(287.2 0) scale(1.016 1) translate(-288 0)' : '', outer) +
     line(s.back ? 'M222 436.2C254.4 449 319.7 449.1 351.1 436.9' : 'M222 436.2C254.4 452.5 319.7 452.7 351.1 436.9', 8.7, red) +
@@ -99,7 +113,8 @@ function whiteHead(s) {
     const rear = 'M595.8 874.3C621.7 888.9 636.5 940.3 613.3 976.6'
     const ear = 'M540.3 867.2Q542.6 863.2 547.1 861.4C554.1 852.5 564.4 846.8 572.5 855.2C582.9 864.8 588.4 870.6 583.2 884.4Q586.6 894.1 578 904.1Q575.2 909.2 565 912.6Q550.4 916.4 542.4 907.8'
     return path(front + 'L544 866L585 871' + rear.replace('M', 'L') + 'L613 994L485 995Z', white) +
-      line(front, w) + line(rear, w) + profileEar(s,path(ear, white, w)) +
+      line(front, w) + line(rear, w) + profileEar(s,path(ear, white, w) +
+        path('M551 878Q568 851 574 875Q576 897 556 899Q546 896 551 878', earPink)) +
       line('M536 879L534.2 883.1', 8.1) + features(s)
   }
   const ear1 = 'M230.1 866Q226.3 860.3 220.9 860.4C212.2 857.2 206.4 847.6 197.8 852.2C193.3 854.7 189.9 860.9 186.8 864.4Q181.8 873.1 185.9 882.9Q184.1 890.3 188.6 895.8C190.4 905.1 200.4 907.7 207.6 910Q213.5 910.9 218.5 913.7'
@@ -112,6 +127,7 @@ function whiteHead(s) {
   return path('M212 978Q203 937 222 909L214 902L225 867L235 878Q284 848 344 881L352 870L379 890L354 908Q375 945 364 977L362 980H213Z', white) +
     group(s.back ? 'translate(-1 1)' : '', path(ear1, white, w)) +
     group(s.back ? 'translate(2 1.3)' : '', path(ear2, white, w)) +
+    (s.back?'':path('M199 880Q201 853 221 877Q223 895 212 898Q196 894 199 880M378 879Q375 854 356 877Q351 896 366 897Q380 893 378 879', earPink)) +
     (s.portrait ? path('M212 962H362V981Q349 1004 286 1004Q227 1004 212 981Z', white) + line(jaw, w) : '') +
     group(s.back ? 'translate(1 .25)' : '', line(crown, w)) + line(cheeks, w) + features(s)
 }
@@ -185,20 +201,23 @@ function frontArm(s, right) {
   const x = yellow ? (right ? 355 : 219) : (right ? 364 : 210)
   const y = yellow ? 435 : 986
   const local = `translate(${x} ${y}) scale(${right ? -1 : 1} 1)`
-  if (pose === 'happy') {
-    // Fold the paws towards the chest. Keep their tips inside the ears.
-    const paw = yellow ? 'M0 1Q-12 26-1 43C10 60 44 55 46 33Q47 16 27 19'
-      : 'M0 0Q-12 26-3 41Q4 55 26 51C54 47 55 14 31 16'
-    return group(local, rock(anim, 0, 6, 5, yellow ? .43 : .48, path(paw, fur, w)))
+  if (s.celebrate && !s.back) {
+    const raised = pose === 'yay' || (pose === 'wink' && right===yellow)
+    const close = pose === 'snuggle'
+    // Local shoulder coordinates keep each folded wrist within one ear width.
+    const paw = raised ? 'M3 38C-16 33-31 11-29-8C-26-28 1-33 9-14Q15-4 17 8' :
+      close ? 'M0 0Q-13 24 4 39C16 50 54 52 59 31Q62 11 31 15' :
+      'M0 1Q-11 24 0 39C11 54 43 50 46 30Q46 13 27 16'
+    const beat = raised ? .55 : close ? 1.9 : yellow ? .56 : .63
+    return group(local, rock(anim, 0, 12, raised ? 10 : close ? 2 : 5, beat, path(paw, fur, w)))
   }
-  if (pose === 'hug') {
-    if (s.back) return group(local, path('M0 0C-16 10-42 40-22 53Q-8 62 11 48L18 43', fur, w))
+  if (pose === 'hug' && !s.back) {
     return group(local, right
-      ? path('M0 0C-8 7-19 17-42 17C-69 17-66 51-45 52Q-8 54 18 29', fur, w)
-      : path('M1 0Q-22 24-21 44C-19 59 20 75 53 70C80 65 75 33 52 34L15 31', fur, w))
+      ? path('M0 0Q-12 12-29 12C-55 11-58 42-34 48Q0 53 17 29', fur, w)
+      : path('M0 0Q-16 18-13 36C-12 53 15 67 42 60C67 55 65 24 41 25L22 25', fur, w))
   }
   if ((pose === 'sleep' || pose === 'brace') && !s.back) {
-    return group(local, path('M0 1Q-23 26-15 48Q-10 63 32 73C57 78 65 46 40 40L14 32', fur, w))
+    return group(local, path('M0 1Q-19 21-12 45Q-6 61 33 66C55 69 63 33 37 29L20 25', fur, w))
   }
   const arm = yellow
     ? (right ? 'M355.1 435.2C370.6 452.6 386.3 485.4 379.6 499.3Q373.4 514 357 509Q346 502 340 478'
@@ -212,15 +231,17 @@ function frontArm(s, right) {
   const fill = continuous(contour)
   const tilt = yellow && s.back
     ? `translate(${x} ${y}) rotate(${right ? -1.3 : 2.5}) scale(1 1.03) translate(${-x} ${-y})` : ''
-  return rock(walk && anim, x, y, 9, s.period, group(tilt, path(fill, fur) + line(contour, w)))
+  const rest = group(tilt, path(fill, fur) + line(contour, w))
+  const folded = group(`translate(${x} ${y}) scale(.95 .86) translate(${-x} ${-y})`, rest)
+  return rock(walk && anim, x, y, 9, s.period, folded)
 }
 
 function frontBody(s) {
   const chest = s.yellow
     ? 'M220 430H355L357 458L348 485H227L219 454Z'
     : 'M212 970H364L365 1008L355 1031H217L210 1008Z'
-  const frontPaws = !s.back && (s.pose === 'happy' || s.pose === 'hug' || s.pose === 'sleep' || s.pose === 'brace')
-  const arms = frontArm(s, true) + frontArm(s, false)
+  const frontPaws = !s.back && (s.pose === 'hug' || s.pose === 'sleep' || s.pose === 'brace')
+  const arms = s.celebrate ? '' : frontArm(s, true) + frontArm(s, false)
   return (s.back ? '' : tail(s)) + path(chest, s.fur) + (frontPaws ? '' : arms) +
     frontLegs(s) + (frontPaws ? arms : '') + (s.back ? tail(s) : '')
 }
@@ -276,7 +297,7 @@ function sideGesture(s, drop) {
     sleep: 'M12 1Q-8 32-38 30C-66 27-72-8-43-10L-18-9'
   }[s.pose]
   if (typeof arm !== 'string') return ''
-  return group(`translate(${s.yellow ? 544 : 554} ${(s.yellow ? 465 : 1012) + drop})`,
+  return group(`translate(${s.yellow ? 544 : 554} ${(s.yellow ? 465 : 1012) + drop}) scale(.84 .96)`,
     path(arm, s.fur, s.w))
 }
 
@@ -319,6 +340,7 @@ function sprite(id, pose, view) {
   const yellow = id === 1
   const run = pose === 'run'
   return {
+    celebrate: view==='front' && ['happy','wink','snuggle','yay'].includes(pose),
     pose, yellow, run, walk: pose === 'walk'||run, period: run ? .35 : .46,
     side: view === 'side', back: view === 'back',
     fur: yellow ? gold : white, w: yellow ? 8.55 : 9.65,
@@ -332,21 +354,25 @@ export function dogSVG(id, pose = 'idle', accessory = '', view = 'front') {
   const s = sprite(id, pose, view)
   const x = s.side ? 545 : 288
   const asleep = pose === 'sleep'
-  const squash = pose==='brace' ? .50 : asleep ? .73 : 1
+  const squash = pose==='brace' ? .50 : asleep ? .73 : s.side ? 1 : .95
   const drop = (s.bottom - s.neck) * (1 - squash)
   const body = group(drop ? `translate(0 ${s.bottom*(1-squash)}) scale(1 ${squash})` : '',
     s.side ? sideBody(s) : frontBody(s))
-  const skull = group(drop ? `translate(0 ${drop})` : '', head(s, accessory))
+  const face = head(s, accessory)
+  const round = s.side ? face : group(`translate(288 ${s.neck}) scale(1.034 1.045) translate(-288 ${-s.neck})`, face)
+  const skull = group(drop ? `translate(0 ${drop})` : '', round)
+  const paws = s.celebrate ? group(`translate(0 ${drop})`,frontArm(s,true)+frontArm(s,false)) : ''
   // Tuck the legs on the jump so even the straw hat clears the player tag.
-  const happy = pose === 'happy'
+  const happy = s.celebrate && pose!=='snuggle'
   const rhythm = happy ? (s.yellow ? 1.53 : 1.66) : s.walk ? s.period/2 : asleep ? 3.6 : s.yellow ? 2.7 : 3.1
   const breath = happy ? '1 1;1 .955;1 1.016;1 .965;1 1;1 1;1 1;1 1' :
     s.walk ? '1 .982;1 1.008;1 .982' : '1 1;1 .988;1 1'
-  const art = (s.side && !s.yellow ? skull + body : body + skull) + (s.side ? sideGesture(s, drop) : '')
+  const art = (s.side && !s.yellow ? skull + body : body + skull) + (s.side ? sideGesture(s, drop) : paws)
   const scene = animate(s.anim, 'scale', breath, rhythm, group(`translate(${-x} ${-s.bottom})`, art))
   const jump = s.run ? animate(s.anim,'translate','0 0;0 -7;0 0',rhythm,scene) :
     animate(s.anim && happy, 'translate', '0 0;0 0;0 -17;0 0;0 0;0 0;0 0;0 0', rhythm, scene)
-  const posture = pose==='peek' ? group('rotate(-15)', jump) : jump
+  const lean = s.celebrate ? (s.yellow ? -1 : 1) * (pose==='snuggle' ? 6 : .5) : 0
+  const posture = pose==='peek' ? group('rotate(-15)', jump) : lean ? group(`rotate(${lean})`, jump) : jump
   return stage(`translate(64 123) scale(${s.side ? -.42 : .42} .42)`, posture)
 }
 
@@ -478,6 +504,8 @@ export function paintDog(sprite, id, frame) {
   rig.angle += ((reduced?0:lean)-rig.angle)*blend
   rig.stretch += (stretch-rig.stretch)*blend
   const sx = flip*(1+(1-rig.stretch)*.5)
-  const transform = `scale(${sx.toFixed(3)},${rig.stretch.toFixed(3)}) rotate(${rig.angle.toFixed(2)}deg)`
+  // Mirrored sprites lean apart at the feet just enough to show both faces on narrow screens.
+  const hugTilt=frame.embrace ? -6*limit((1-depth)*2.5,0,1) : 0
+  const transform = `scale(${sx.toFixed(3)},${rig.stretch.toFixed(3)}) rotate(${(rig.angle+hugTilt).toFixed(2)}deg)`
   if (rig.transform!==transform) rig.svg.style.transform=rig.transform=transform
 }

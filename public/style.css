@@ -188,6 +188,9 @@ dialog.map{width:min(41rem,94vw);padding:1.22rem}
 .history{list-style:none;padding:0;overflow:auto;max-height:10rem}
 .history li{display:flex;justify-content:space-between;align-items:center;padding:.7rem .17rem;border-bottom:2px dashed #e4cba6;font-size:.94rem}
 .history span{color:#916040}
+.history small{display:flex;align-items:center;gap:.25rem;width:fit-content;margin-top:.24rem;
+  border-radius:.5rem;border:1px dashed #cb8847;background:#ffebb8;color:#894519;padding:.07rem .4rem}
+.history small .icon{width:1em;height:1em}
 .album{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem}
 .album button{border-radius:.3rem;display:flex;flex-direction:column;aspect-ratio:1;padding:.3rem;background:#fffffa;box-shadow:0 2px 6px #65340c30;font-size:.82rem;gap:.25rem}
 .album button:nth-child(1){rotate:-4deg}
@@ -358,4 +361,49 @@ dialog.map{width:min(41rem,94vw);padding:1.22rem}
 .field-controls .catch.ready:enabled{box-shadow:0 3px var(--edge),0 0 0 .32rem var(--paper)}
 @media(min-aspect-ratio:1001/1000){
   .teams .player-label{margin-bottom:.8rem}
+}
+
+/* One optional team challenge per town day. */
+#tasks .daily-card{
+  gap:.35rem;margin:.22rem 0;padding:.34rem .32rem;line-height:1.32;
+  background:#ffe4a5;border:1.5px solid #d09952;border-radius:.68rem;text-align:left
+}
+#tasks .daily-card small{display:block;font-size:.78rem;color:#945128}
+#tasks .daily-card:disabled{background:#d9edd2;border-color:#87b780;color:#336449}
+#tasks .daily-card:disabled small{color:inherit}
+#list.folded:has(.daily-card:enabled):after{
+  content:'挑战';position:absolute;right:-.76rem;bottom:-.74rem;rotate:-6deg;
+  background:#ffd66d;padding:.07rem .42rem;border:1.5px solid var(--edge);
+  border-radius:.68rem;font-size:.76rem;pointer-events:none
+}
+.daily-progress{
+  position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+  margin:.72rem auto .36rem;gap:.18rem .83rem;line-height:1.4;font-size:.93rem;
+  border:1.5px solid #da9d47;border-radius:.94rem;background:#fff0bb;
+  padding:.41rem .76rem .49rem;max-width:100%;width:fit-content;overflow:hidden
+}
+.daily-progress strong{display:flex;align-items:center;gap:.29rem}
+.daily-progress b{min-width:3.2rem;text-align:center;border-radius:.55rem;background:var(--paper)}
+.daily-progress .icon{width:1.35em;height:1.35em}
+.daily-progress.success{background:#d9edd2;border-color:#87b780;color:#285939}
+.daily-progress.miss{background:#ffdfc8;border-color:#d8966e}
+.mail-timer{position:absolute;bottom:0;left:0;width:100%;height:4px;transform-origin:left;background:#db7512}
+.bar em{position:absolute;inset-block:0;transform:translateX(-50%);background:#ffdc55;border-inline:1px solid #b96b13}
+.frisbee .daily-progress{top:calc(8% + 3.65rem);margin-top:0;border-color:var(--edge);border-width:2px;box-shadow:0 2px var(--edge);max-width:92%}
+.reward-actions{display:flex;gap:.72rem}
+.reward-actions .action{flex:1;padding-inline:.45rem}
+.sheet.mini:has(.daily-progress){animation:none}
+@media(max-width:530px){
+  .daily-progress{flex-direction:column;width:100%}
+  .frisbee .daily-progress{width:fit-content}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #list:not(.folded){top:21%;z-index:4;padding:.54rem .6rem;max-height:76dvh;overflow-y:auto}
+  #list:not(.folded) #tasks button{padding-block:.2rem}
+  .mini:has(.daily-progress){padding:.63rem .9rem .8rem}
+  .mini:has(.daily-progress) .player-label{margin-bottom:.45rem}
+  .mini:has(.daily-progress) h2{margin-bottom:.24rem}
+  .mini:has(.daily-progress) .recipe,.mini:has(.daily-progress) .envelope{margin:.2rem auto .36rem;padding:.28rem}
+  .daily-progress{padding:.26rem .7rem .43rem;margin:.4rem auto .24rem}
+  .frisbee .daily-progress{top:calc(8% + 3.08rem)}
 }

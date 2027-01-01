@@ -85,6 +85,7 @@ test('six shared beats accelerate, release both players and award the eighth rec
   frames(75)
   assert.equal(t.phase,'won')
   assert.equal(t.stars,3)
+  assert.deepEqual(s.memories[level],{day:1,wear:['',''],best:6})
   const before=structuredClone(saveData(s))
   cheer(1);cheer(1)
   assert.equal(t.cheers,2)
@@ -95,7 +96,12 @@ test('six shared beats accelerate, release both players and award the eighth rec
   assert.equal(s.coins,145)
   frames(240)
   assert.equal(s.coins,145)
-  assert.deepEqual(makeGame(saveData(s)).records[level],{stars:3,time:t.time})
+  command(s,0,{kind:'trail',id:t.id,value:'home'})
+  command(s,0,{kind:'dress',value:'bow'})
+  const restored=makeGame(saveData(s))
+  assert.deepEqual(restored.records[level],{stars:3,time:t.time})
+  assert.equal(restored.wear[0],'bow')
+  assert.deepEqual(restored.memories[level],before.memories[level])
 })
 test('old six-stage saves keep scores, malformed or mismatched rope states are rejected',()=>{
   const old=Array.from({length:6},(_,j)=>({stars:2,time:j+11}))
@@ -116,4 +122,24 @@ test('old six-stage saves keep scores, malformed or mismatched rope states are r
   assert.ok(!validState(s))
   assert.equal((skipArt().match(/class="skip-shell"/g)||[]).length,6)
   assert.doesNotMatch(skipArt(),/<(text|title|image|script)\b/)
+})
+test('an invalid photo never erases the original finish, outfit or balance',()=>{
+  const data=makeGame({v:1,day:2,owned:['bow'],wear:['','bow'],coins:70})
+  data.records[level]={stars:3,time:12}
+  const photo={day:1,wear:['bow',''],best:6}
+  data.memories[level]=photo
+  assert.ok(validState(data))
+  for(const patch of [{day:3},{day:0},{best:7},{best:1.5},{wear:['','hat']},{wear:['bow']}]){
+    data.memories[level]={...photo,...patch}
+    assert.ok(!validState(data))
+    const fixed=makeGame(saveData(data))
+    assert.equal(fixed.memories[level],null)
+    assert.deepEqual(fixed.records,data.records)
+    assert.deepEqual(fixed.wear,data.wear)
+    assert.equal(fixed.coins,70)
+  }
+  data.memories[level]=photo
+  data.records[level]={stars:0,time:0}
+  assert.ok(!validState(data))
+  assert.equal(makeGame(saveData(data)).memories[level],null)
 })

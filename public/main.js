@@ -1,8 +1,9 @@
-import {clock,command,catchWindow,flightTime,gauge,locations,makeGame,names,saveData,spots,stopPlayer,tick,week,clamp} from './game.js'
+import {clock,command,catchWindow,flightTime,gauge,locations,mailWindow,makeGame,names,saveData,spots,stopPlayer,tick,week,clamp} from './game.js'
 import {checklist,activity,panel,btn} from './views.js'
+import {develop} from './scrapbook.js'
 import {icon} from './icons.js'
 import {paintDog} from './dogs.js'
-import {arcade,ArcadeHost,ArcadeGuest} from './arcade-net.js'
+import {arcade,cooking,ArcadeHost,ArcadeGuest} from './arcade-net.js'
 import {Coop} from './coop.js'
 import {validState} from './validate.js'
 import {settings,sound,toggle,wake} from './audio.js'
@@ -48,7 +49,7 @@ function notify(message){
 }
 let hostPlay=new ArcadeHost(),guestPlay=new ArcadeGuest()
 function playInput(i,m){
-  if(status.peer&&arcade(s.trip)){
+  if(status.peer&&(arcade(s.trip)||cooking(s.act))){
     if(hostPlay.input(s.trip,i,m,performance.now()))return
     if(m.kind==='sync'){lastPacket='';return}
   }
@@ -96,7 +97,7 @@ const coop=new Coop({
     latest=performance.now()
     const {sync,...gameState}=state
     s=gameState
-    guestPlay.receive(s.trip,sync,latest,m=>coop.sendInput(m))
+    guestPlay.receive(s.trip,sync,latest,m=>coop.sendInput(m),s.act)
     if(justJoined){view.invalidate();lastEvent=s.event?.id||0;justJoined=false}
   }
 })
@@ -176,6 +177,7 @@ function refreshPanel(){
   popup.className=tab==='emotes'?'emote-sheet':tab
   panelKey=panelSignature()
   popup.innerHTML=panel(tab,s,status,selected,detail)
+  if(tab==='book')develop(popup,s)
   const join=$('#join input')
   if(join&&detail){
     join.value=detail
@@ -195,6 +197,7 @@ function show(which,data=''){
   if(compact.matches)listOpen=false
   refreshPanel()
   if(!popup.open)popup.showModal()
+  if(which==='book')popup.querySelector('[aria-current=true]')?.focus({preventScroll:true})
   popup.scrollTop=0
 }
 function doAction(code){
@@ -212,9 +215,9 @@ function doAction(code){
       if(!(s.trip.cheers&(1<<self())))send(cheer,self())
       if(!status.peer&&status.role!=='guest')send(cheer,1)
       if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
-      const heart=pair.querySelector('.icon')
-      heart.getAnimations().forEach(a=>a.cancel())
-      heart.animate([{transform:'scale(1)'},{transform:'scale(1.32) rotate(-8deg)'},{transform:'scale(1)'}],{duration:420,easing:'ease-out'})
+      for(const el of pair.querySelectorAll(':scope>svg:not(.cheer0,.cheer1)')){
+        for(const a of el.getAnimations()){a.currentTime=0;a.play()}
+      }
       return
     }
     case 'audio':toggle(val);if(tab)refreshPanel();sound();break
@@ -397,6 +400,13 @@ function move(i){
   if(directions[i]!==pair){directions[i]=pair;send({kind:'dir',x,y},i)}
 }
 window.addEventListener('keydown',e=>{
+  if(tab==='book'&&['ArrowLeft','ArrowRight'].includes(e.code)&&!e.altKey&&!e.metaKey){
+    e.preventDefault()
+    const pages=popup.querySelectorAll('.book-tabs button')
+    const index=Number(popup.querySelector('[data-photo]').dataset.photo)
+    pages[(index+pages.length+(e.code==='ArrowRight'?1:-1))%pages.length].click()
+    return
+  }
   if(tab||e.metaKey||e.ctrlKey||e.altKey)return
   if(s.trip)return trailKey(e)
   if(e.code==='Escape'){
@@ -488,7 +498,7 @@ function receiveEvent(){
   }
 }
 function drawHud(){
-  const signature=[s.scene,s.day,s.done,s.coins,s.hearts,settings.music,listOpen,status.code,status.peer,status.connected,s.resumeLevel].join(':')
+  const signature=[s.scene,s.day,s.done,s.dailyDone,s.coins,s.hearts,settings.music,listOpen,status.code,status.peer,status.connected,s.resumeLevel].join(':')
   if(hudKey===signature)return
   hudKey=signature
   $('.trail-enter span').textContent=levelIndex(s.resumeLevel)?`回到第 ${s.resumeLevel+1} 关`:'双人闯关'
@@ -541,7 +551,7 @@ function drawDogs(){
 function drawActivity(){
   const a=s.act,phase=a?.phase
   const active=a&&!['approach','hugging','sleeping'].includes(phase)
-  const sig=a?[a.id,a.step,phase,a.ready,status.peer,status.role].join('-'):'none'
+  const sig=a?[a.id,a.step,phase,a.ready,a.daily?.slip,a.daily?.score,status.peer,status.role].join('-'):'none'
   if(sig!==actKey){
     actKey=sig
     game.dataset.phase=phase||'free'
@@ -554,7 +564,21 @@ function drawActivity(){
     if(active&&phase==='reward')overlay.querySelector('button')?.focus({preventScroll:true})
     save()
   }
-  if(phase==='heat')$('#needle').style.left=gauge(a.t+displayMoment())*100+'%'
+  if(phase==='heat'){
+    const lag=status.role==='guest'&&status.peer?guestPlay.stoveAge(performance.now(),displayMoment()):0
+    $('#needle').style.left=gauge(a.t+lag)*100+'%'
+  }
+  if(phase==='sort'&&a.daily&&a.ready.includes(true)){
+    const timer=$('.mail-timer')
+    if(timer){
+      const left=Math.max(0,1-(a.t+displayMoment())/mailWindow)
+      timer.style.transform=`scaleX(${left})`
+      if(!left&&!timer.hidden){
+        timer.hidden=true
+        timer.previousElementSibling.textContent='超时了，寄完这封再试'
+      }
+    }
+  }
   if(phase==='serve'||phase==='fly'){
     const elapsed=phase==='serve'?0:(a.t+displayMoment())/flightTime(a.step)
     const progress=Math.min(1,elapsed)
@@ -587,7 +611,7 @@ function update(time){
 }
 function playTrail(){
   const t=s.trip
-  if(tab&&tab!=='room')dismiss()
+  if(tab&&tab!=='room'&&(tab!=='book'||t.phase==='running'))dismiss()
   const id=[status.role,t.id,t.phase,t.level].join('.')
   if(id!==seenTrip){
     if(!seenTrip){
