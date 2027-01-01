@@ -191,25 +191,25 @@ function frontArm(s, right) {
   if (s.celebrate && !s.back) {
     const raised = s.perk && right === yellow
     const close = pose === 'snuggle'
-    const paw = raised ? 'M9 45C-13 47-49 18-45-5C-43-24-19-26-12-8L0 7' :
-      close ? 'M0 0Q-13 24 4 39C16 50 54 52 59 31Q62 11 31 15' :
-      'M0 0C-17 31-2 58 22 55C47 52 45 21 23 20'
-    const art = path(paw + (raised ? 'L20 21L20 48Z' : 'L16 14Z'), fur) + line(paw, w)
+    const paw = raised ? 'M4 38C-14 39-35 23-31 6C-28-8-12-9-5 3L1 11' :
+      close ? 'M0 0C-15 22-8 41 15 41C39 41 44 13 21 13' :
+      'M0 0C-15 23-8 41 10 41C30 41 33 15 17 14'
+    const art = path(paw + (raised ? 'L14 18L12 41Z' : 'L12 12Z'), fur) + line(paw, w)
     const beat = raised ? .62 : close ? 1.9 : yellow ? .79 : .84
-    return group(local, rock(anim, 0, 12, raised ? 9 : close ? 2 : 4, beat, art))
+    return group(local, rock(anim, 0, 15, raised ? 7 : close ? 2 : 4, beat, art))
   }
   if (pose === 'hug' && !s.back) {
     return group(local, right
-      ? path('M0 0Q-9 9-27 10C-53 9-58 41-34 48Q-5 55 17 29', fur, w)
-      : path('M0 0Q-16 18-13 36C-12 53 15 67 42 60C67 55 65 24 41 25L22 25', fur, w))
+      ? path('M0 0Q-6 9-19 10C-39 12-38 39-18 40Q0 41 12 26', fur, w)
+      : path('M0 0C-15 19-7 44 20 44C45 45 47 16 24 16L17 16', fur, w))
   }
   if ((pose === 'sleep' || pose === 'brace') && !s.back) {
-    return group(local, path('M0 1Q-19 21-12 45Q-6 61 33 66C55 69 63 33 37 29L20 25', fur, w))
+    return group(local, path('M0 1C-14 21-6 44 18 46C39 48 45 23 23 19L15 18', fur, w))
   }
   const paw = yellow
-    ? 'M0 0C-16 17-31 49-16 60C-1 71 13 58 18 35'
-    : 'M0 0Q-16 14-18 35M-17 48C-12 68 13 68 18 36'
-  const art = path(continuous(paw) + 'L17 9Z', fur) + line(paw, w)
+    ? 'M0 0C-12 13-23 35-11 43C2 51 13 39 15 25'
+    : 'M0 0Q-12 10-14 24M-13 35C-8 50 11 48 15 26'
+  const art = path(continuous(paw) + 'L12 8Z', fur) + line(paw, w)
   return group(local, rock(walk && anim, 0, 0, right ? -9 : 9, s.period, art))
 }
 
@@ -250,28 +250,30 @@ function sideBody(s) {
       `Q${foot-12} ${y+2} ${foot+5} ${y}Q${foot+25} ${y} ${foot+24} ${y-14}`+
       `Q${foot+23} ${y-24} ${m+34} ${s.bottom-42}`
   }
-  const paw = yellow ? 'M523.5 467.4C515.3 499.1 519.4 517.8 540.9 518C563.2 518.4 571.7 499.6 564.3 463.3'
-    : 'M532 1015.2Q525.4 1039.7 529.3 1050.3M534.3 1059.5Q539.6 1067.2 551.1 1068.1Q561.7 1065.3 563.6 1065.6Q579.2 1057.7 579.5 1030.6Q579.8 1016.4 576.7 1008.9'
+  const paw = yellow ? 'M528 467C523 491 530 502 543 502C558 502 565 488 560 464'
+    : 'M537 1013Q533 1027 536 1037M542 1046C556 1057 579 1046 571 1011'
   const ax = yellow ? 544 : 554, ay = yellow ? 465 : 1012
   const arm = ['hug','happy','sleep','leap','dash','brake'].includes(pose) ? '' :
     path(continuous(paw), fur) + line(paw, w)
   const fill = (...args) => continuous(outline(...args))
   return tail(s) + (split ? gait(s, farLeg, fur, w, true) : '') +
     gait(s, fill, fur, 0) + gait(s, outline, 'none', w) +
-    rock(s.walk && s.anim, ax, ay, s.run ? 45 : 33, s.period, arm)
+    rock(s.walk && s.anim, ax, ay, s.run ? 38 : 28, s.period, arm)
 }
 
 function sideGesture(s, drop) {
   const arm = {
-    leap: 'M11 0Q-11 0-34-12C-63-29-90 2-55 23Q-22 43 9 37',
-    dash: 'M-15 4Q-9-15 40-28C74-37 79-3 51 12Q24 30 0 34',
-    brake: 'M15-2Q15 37-26 51C-62 63-70 29-46 17L-25 5',
-    happy: 'M13 2Q0 10-20 2C-47-9-53 25-32 36Q-9 48 8 33',
-    hug: 'M7 0Q-11 7-78 6C-117 4-115 47-76 50Q-3 53 22 28',
-    sleep: 'M12 1Q-8 32-38 30C-66 27-72-8-43-10L-18-9'
+    leap: 'M6 1Q-7 2-23-7C-45-18-61 6-39 19Q-17 33 6 30',
+    dash: 'M-8 3Q0-11 26-18C50-25 55 1 37 12Q21 23 0 26',
+    brake: 'M11 0Q8 27-18 36C-42 45-51 19-30 11L-15 4',
+    happy: 'M9 2Q-1 7-12 3C-34-6-44 18-25 29Q-9 38 7 27',
+    hug: 'M4 0Q-14 5-44 4C-73 3-74 37-45 38Q-12 40 11 25',
+    sleep: 'M9 1Q-7 22-24 21C-46 20-51-7-31-9L-13-8'
   }[s.pose]
   if (typeof arm !== 'string') return ''
-  return group(`translate(${s.yellow ? 544 : 554} ${(s.yellow ? 465 : 1012) + drop}) scale(.84 .96)`,
+  // For a helping paw, reach from the front of the chest, close to the other pup.
+  const x = (s.yellow ? 544 : 554) - (s.pose === 'hug' ? 32 : 0)
+  return group(`translate(${x} ${(s.yellow ? 465 : 1012) + drop}) scale(.84 .96)`,
     path(arm, s.fur, s.w))
 }
 
